@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.npy
+bake/tex/
+bake/outdoor.png
+bake/nav.png
+bake/r/
+viewer/shots/
+*.log
