@@ -36,7 +36,7 @@ for k,c,r in (('p_white','#eeebe5',.5),('p_black','#1b1b1c',.35),('p_navy','#1e2
 def wp(p): return tuple(p) if len(XF)==1 else tuple((XF[-1]@np.r_[p,1.])[:3])
 def wd(n): return n if len(XF)==1 else tuple(XF[-1][:3,:3]@np.array(n,float))
 def spot(x,y,z,p=1.,vis=True,col=(1,.80,.585),ang=72):
-    x,y=X(x),Y(y); LIGHTS.append(dict(t='spot',p=(x,y,z-.02),w=p,c=col,a=ang))
+    x,y=X(x),Y(y); LIGHTS.append(dict(t='spot',p=wp((x,y,z-.02)),w=p,c=col,a=ang))
     if vis:
         with room(ROOM[-1]):
             lathe('white',[(.034,z-.001),(.036,z-.008),(.047,z-.008),(.05,z-.0005)][::-1],20,(x,y,0),col=False); lathe('lamp',[(0,z-.0035),(.035,z-.0035)],16,(x,y,0),col=False)
@@ -128,7 +128,7 @@ def shoe(x,y,z,m1,m2,rz=180):
 def rs(x0,x1,z): slab('walnut',rrect(X(x0),Y(468),X(x1),Y(451),.19,7),z,z+.035,.004)
 def ac(r,x0,y0,x1,y1,z=2.44,face='+x'):
     with room(r):
-        box('white',X(x0),Y(y0),z,X(x1),Y(y1),z+.27,.03,k=4,col=False); a={'+x':(x1-2.5,y0+1,x1+.1,y1-1),'-y':(x0+1,min(y0,y1)-.1,x1-1,min(y0,y1)+2.5),'+y':(x0+1,max(y0,y1)-2.5,x1-1,max(y0,y1)+.1)}[face]
+        box('white',X(x0),Y(y0),z,X(x1),Y(y1),z+.27,.03,k=4,col=False); a={'+x':(x1-2.5,y0+1,x1+.1,y1-1),'-x':(x0-.1,y0+1,x0+2.5,y1-1),'-y':(x0+1,min(y0,y1)-.1,x1-1,min(y0,y1)+2.5),'+y':(x0+1,max(y0,y1)-2.5,x1-1,max(y0,y1)+.1)}[face]
         B('p_black',*a,z-.002,z+.022,.002,col=False); B('p_grey',*a,z+.03,z+.034,.001,col=False)
 def toilet(x,y,rz,h=.40,tow=False):
     with xf(T(X(x),Y(y))@Rz(rz)): # faces +y local, wall at y=0
@@ -161,7 +161,7 @@ def pillows(L):
 def table_lamp(x,y,z,k=0):
     if k==0: lathe('p_black',[(0,z),(.05,z),(.05,z+.012),(.018,z+.02),(.018,z+.11),(.05,z+.12),(0,z+.125)],22,(X(x),Y(y),0),col=False); th=np.linspace(.35,np.pi,12); lathe('p_blue',[(.1*np.sin(a)*(1.15),z+.17+-.06*np.cos(a)) for a in th][::1],26,(X(x),Y(y),0),crease=200,col=False); lathe('lamp',[(.026*np.sin(a),z+.155-.026*np.cos(a)) for a in np.linspace(0,np.pi,9)],14,(X(x),Y(y),0),crease=200,col=False)
     else: lathe('p_navy',[(0,z),(.075,z),(.08,z+.02),(.07,z+.12),(.05,z+.14),(0,z+.14)],26,(X(x),Y(y),0),col=False); lathe('glass',[(.05,z+.14),(.1,z+.18),(.115,z+.26),(.11,z+.34)],30,(X(x),Y(y),0),col=False); lathe('lamp',[(.042*np.sin(a),z+.21-.05*np.cos(a)) for a in np.linspace(0,np.pi,11)],16,(X(x),Y(y),0),crease=200,col=False)
-    LIGHTS.append(dict(t='pt',p=(X(x),Y(y),z+.24),w=.5,c=(1,.72,.45)))
+    LIGHTS.append(dict(t='pt',p=wp((X(x),Y(y),z+.24)),w=.5,c=(1,.72,.45)))
 def vanity(x0,y0,x1,y1,wall,r):
     """cabinet + top + basin ; wall: 'S' or 'W'"""
     B('cabup',x0,y0,x1,y1,.42,.80,.003); 

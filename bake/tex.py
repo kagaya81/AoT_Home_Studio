@@ -126,3 +126,37 @@ save('art1',o*(1+.02*g)[...,None],86)
 o=const(h,w,'#d8d4cc'); f=noise(h,w,2.,141,ax=2.5); Y=np.arange(h)[:,None]/h
 for i,c in enumerate(('#b9bcbc','#8f999c','#66757a','#46535a','#2f3a40')): o=mix(o,C(c),ss(0,.02,Y-(.38+i*.12)+f*(.07-.008*i)*.8))
 save('art2',o,86)
+# ---------------- Type C4S: lime-washed walls, travertine, pale carpets, grey oak, graphic fabrics
+h=w=1024; a=noise(h,w,1.5,201,lo=2); b=noise(h,w,.8,203,lo=14); save('limewash',const(h,w,'#cdc4bc')*(1+.030*a+.012*b)[...,None],86)
+a=noise(h,w,1.25,211,lo=4,ax=6.,ay=.45); b=noise(h,w,.5,212,lo=24,ax=3.,ay=.5); f=warp(noise(h,w,1.2,214,lo=5,ax=7.,ay=.5),noise(h,w,1.5,215,lo=3)*9,np.zeros((h,w)))
+o=mix(const(h,w,'#cfc0ad'),C('#e9dfd1'),ss(-1.2,1.1,a)); o=mix(o,C('#a88f76'),ss(1.2,2.4,f)*.55)*(1+.02*b)[...,None]
+pit=noise(h,w,.75,216,lo=18,ax=2.6,ay=.8)+.8*noise(h,w,1.2,217,lo=3,ax=5.,ay=.6); o=mix(o,C('#6b5644'),ss(2.75,3.3,pit)*.85); save('travertine',o,87)
+def flow_rug(n,h,w,base,cols,seed,ax,ay,lines,pa):
+    o=const(h,w,base); dx=noise(h,w,1.8,seed+50)*w*.05; dy=noise(h,w,1.8,seed+51)*w*.05
+    for i,(c,cov,lo_) in enumerate(cols):
+        f=warp(noise(h,w,1.9,seed+i*7,lo=lo_,ax=ax,ay=ay),dx,dy)+.12*noise(h,w,.9,seed+90+i,lo=18); th=np.quantile(f,1-cov); o=mix(o,C(c)*(1+.05*noise(h,w,1.1,seed+200+i,lo=8))[...,None],ss(th-.22,th+.22,f)*.9)
+    for i,(c,wd,lo_) in enumerate(lines):
+        f=warp(noise(h,w,2.6,seed+300+i,lo=lo_,ax=ax,ay=ay),dx,dy); g_=np.gradient(f); m=np.exp(-(f/(np.hypot(*g_)*wd+1e-4))**2)*ss(-.9,.6,noise(h,w,1.8,seed+330+i)); o=mix(o,C(c),np.clip(m,0,1)*.85)
+    save(n,o+pile(h,w,seed+400,pa),85)
+h,w=2304,1152; yy=np.linspace(0,1,h)[:,None]*np.ones((1,w)); xx=np.linspace(0,1,w)[None]*np.ones((h,1))  # broad worn bands
+ed=.035*noise(h,w,1.9,520,lo=1,ax=1.,ay=1.2)+.010*noise(h,w,1.0,521,lo=12,ay=.5); wr=noise(h,w,.75,523,lo=16,ax=1.,ay=.45)+.8*noise(h,w,1.4,524,lo=3)
+o=mix(const(h,w,'#d6ccbe'),C('#e6dfd2'),ss(-.9,1.2,noise(h,w,1.8,525,lo=2)))
+for c,y0_,hw,sl,k in (('#b59f88',.16,.022,.05,.9),('#a39b93',.30,.05,-.06,.55),('#8f745a',.43,.016,.04,.95),('#c3b19b',.55,.06,-.03,.7),('#9c8166',.70,.026,-.07,.9),('#a8a098',.84,.045,.05,.55),('#7d6450',.93,.012,.03,.8)):
+    d=np.abs(yy+sl*(xx-.5)+ed-y0_); o=mix(o,C(c),ss(hw,hw*.55,d)*ss(-1.3,.5,wr)*k)
+o=mix(o,C('#efe9dd'),ss(1.0,2.2,wr)*.6); save('rug_c4l',o+pile(h,w,920,10),85)
+flow_rug('rug_c4m',1408,1024,'#ddd3c3',[('#e8e0d3',.4,3),('#cdbfaa',.2,4)],560,1.,.8,[('#8a6a3f',6,2),('#5d4a3a',4,3),('#b08b52',5,3)],9)
+wood('greyoak','#c2af9d',36,.05); wood('creamwood','#e2d8ca',40,.016)
+h=w=512; y,x=np.mgrid[0:h,0:w].astype(np.float32)/w
+o=const(h,w,'#efe9de')  # nested arches under a low sun
+for i,c_ in enumerate(('#8d4a33','#c08a63','#2f4a52','#d9c7ab','#6c6a58')):
+    R=.36-.062*i; d=np.where(y<.66,np.hypot(x-.56,y-.66),np.abs(x-.56)); m=ss(R,R-.004,d)*(y<.90); o=mix(o,C(c_)*(.93+.07*np.sin(d*330))[...,None],m)
+o=mix(o,C('#cf9a3f'),ss(.085,.081,np.hypot(x-.24,y-.20)))
+save('art3',o,88)
+o=const(h,w,'#2d3230'); 
+for i in range(4):
+    for j in range(6):
+        u=x*4-i-.5; v=y*6-j-.5; o=mix(o,C(('#8d8f82','#c8bda6')[(i+j)%2]),ss(.5,.47,np.abs(u)*1.02+np.abs(v)*.55)*ss(.02,.04,np.abs(u)))
+save('cush_geo',o*(.92+.06*wv)[...,None],85)
+f=noise(h,w,1.3,591,lo=6); o=mix(const(h,w,'#e4ddd0'),C('#24384f'),ss(.55,.62,f)); o=mix(o,C('#9aa3a6'),ss(-.7,-.78,f)); save('cush_ink',o*(.92+.06*wv)[...,None],85)
+f=np.sin((x*1.0+.06*np.sin(y*14)+.02*noise(h,w,1.6,595,lo=3))*60); save('zebra',mix(const(h,w,'#f1ece2'),C('#1d1b1a'),ss(-.05,.15,f+.5*np.sin(y*9))),84)
+save('throw',mix(const(h,w,'#7f898c'),C('#b4b5b0'),ss(-.8,1.1,noise(h,w,.35,597,lo=20,ax=5.,ay=.6)))*(.82+.2*wv)[...,None],84)

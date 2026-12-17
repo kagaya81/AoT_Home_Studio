@@ -8,7 +8,7 @@ const ui = { bar: $('#bar i'), msg: $('#msg') };
 const fail = e => { console.error(e); $('#load').hidden = false; ui.msg.textContent = 'This browser could not start the 3D view. Try a recent Chrome, Edge or Safari.'; $('#err').textContent = String(e && e.message || e); };
 
 // ---------- download with real byte progress
-const SIZES = __SIZES__; let total = 1, got = 0;
+const SIZES = __SIZES__, TEX = __TEX__; let total = 1, got = 0;
 async function grab(u, type) {
   const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status);
   const rd = r.body.getReader(), ch = []; let n = 0;
@@ -18,8 +18,8 @@ async function grab(u, type) {
 const tick = () => new Promise(r => setTimeout(r, 0));
 
 async function main(uid) {
-  const U = UNITS[uid], T1 = performance.now(); total = Object.entries(SIZES).reduce((a, [k, v]) => a + (k.startsWith(uid + '/') || !/^(d1|d3f|img)\//.test(k) ? v : 0), 0);
-  $('#load h1').textContent = U.name; $('#load p').textContent = `Four bedrooms, ${U.area}, built to the floor plan and lit by ray tracing.`; $('#unit').textContent = U.name; $('#size').textContent = `, ${U.area.split(' /')[0]}. Running on `; document.title = `${U.name} walkthrough`; $('#load').hidden = false;
+  const U = UNITS[uid], T1 = performance.now(); total = Object.entries(SIZES).reduce((a, [k, v]) => a + (k.startsWith(uid + '/') || k === 'outdoor.webp' || TEX[uid].includes(k) ? v : 0), 0);
+  $('#load h1').textContent = U.name; $('#load p').textContent = `${U.beds}, ${U.area}, built to the floor plan and lit by ray tracing.`; $('#unit').textContent = U.name; $('#size').textContent = `, ${U.area.split(' /')[0]}. Running on `; document.title = `${U.name} walkthrough`; $('#load').hidden = false;
   // ---------- renderer: WebGPU, with automatic WebGL 2 fallback
   const renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'high-performance', forceWebGL: Q.has('webgl') });
   await renderer.init();
@@ -168,8 +168,8 @@ async function main(uid) {
   pl.addEventListener('click', e => { const r = e.target.dataset?.r; if (r) go(r); });
   const nav_ = $('#rooms'); nav_.innerHTML = Object.keys(SPOTS).map(i => `<button data-go="${i}">${SPOTS[i][0]}</button>`).join(''); nav_.addEventListener('click', e => { const i = e.target.dataset.go; if (i) { go(i); el.focus({ preventScroll: true }); } });
   $('#planb').onclick = () => { const h = document.body.classList.toggle('noplan'); $('#planb').setAttribute('aria-pressed', !h); }; if (innerWidth < 620) { document.body.classList.add('noplan'); $('#planb').setAttribute('aria-pressed', false); }
-  const inR = (x, z) => { for (const [k, q] of Object.entries(U.zones || {})) { const [a, b] = PX(q[0], q[1]), [c, d] = PX(q[2], q[3]); if (x >= a && x <= c && z >= b && z <= d) return k; } for (const i of ['balcony', 'wc', 'hs', 'kitchen', 'mbath', 'bath2', 'bed2', 'bed3', 'bed4', 'corridor', 'master', 'living']) { const r = rooms[i]; if (x >= r.min.x - .06 && x <= r.max.x + .06 && z >= r.min.z - .06 && z <= r.max.z + .06) return i; } return cur; }; let cur = 'living';
-  const RN = { ...Object.fromEntries(Object.entries(SPOTS).map(([k, v]) => [k, v[0]])), living: 'Living room', hs: 'Store', study: 'Flexi space' };
+  const inR = (x, z) => { for (const [k, q] of Object.entries(U.zones || {})) { const [a, b] = PX(q[0], q[1]), [c, d] = PX(q[2], q[3]); if (x >= a && x <= c && z >= b && z <= d) return k; } for (const i of ['balcony', 'wc', 'hs', 'kitchen', 'mbath', 'bath2', 'bed2', 'bed3', 'bed4', 'study', 'corridor', 'master', 'living']) { const r = rooms[i]; if (r && x >= r.min.x - .06 && x <= r.max.x + .06 && z >= r.min.z - .06 && z <= r.max.z + .06) return i; } return cur; }; let cur = 'living';
+  const RN = { ...Object.fromEntries(Object.entries(SPOTS).map(([k, v]) => [k, v[0]])), living: 'Living room', hs: 'Store', study: U.zones ? 'Flexi space' : 'Study' };
 
   // ---------- size + adaptive resolution
   let dpr = Math.min(devicePixelRatio || 1, 2), maxD = dpr; if (Q.has('dpr')) dpr = maxD = +Q.get('dpr');
