@@ -1,8 +1,14 @@
 import numpy as np
 from contextlib import contextmanager
 S=42.
-X=lambda p:(p-320)/S
-Y=lambda p:(472-p)/S
+OFF=[0,0]; OY=[472]            # plan offset for reused modules, plan pixel that sits at y=0
+X=lambda p:(p+OFF[0]-320)/S     # plan pixels -> metres
+Y=lambda p:(OY[0]-p-OFF[1])/S
+px=lambda x:x*S+320
+py=lambda y:OY[0]-y*S
+@contextmanager
+def off(dx,dy):
+    OFF[0]+=dx; OFF[1]+=dy; yield; OFF[0]-=dx; OFF[1]-=dy
 PATCH=[]; ROOM=['living']; XF=[np.eye(4)]
 LIGHTS=[]
 @contextmanager

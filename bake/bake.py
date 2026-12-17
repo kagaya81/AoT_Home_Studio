@@ -12,4 +12,4 @@ a.data.uv_layers.active=a.data.uv_layers['LM']; a.data.uv_layers['LM'].active_re
 bpy.context.view_layer.objects.active=a; a.select_set(True); b.select_set(False)
 bk=s.render.bake; bk.use_pass_direct=True; bk.use_pass_indirect=True; bk.use_pass_color=False; bk.margin=0; bk.use_clear=True
 t=time.time(); bpy.ops.object.bake(type='DIFFUSE',use_clear=True,margin=0); print('bake s',time.time()-t)
-px=np.empty(SZ*SZ*4,'f'); im.pixels.foreach_get(px); px=np.flipud(px.reshape(SZ,SZ,4)); np.save('lm_raw.npy',px.astype(np.float16)); print(px[...,:3].mean(),px[...,:3].max(),(px[...,3]>0).mean())
+px=np.empty(SZ*SZ*4,'f'); im.pixels.foreach_get(px); px=np.flipud(px.reshape(SZ,SZ,4)); np.save(f'lm_raw_{UNIT}.npy',px.astype(np.float16)); print(px[...,:3].mean(),px[...,:3].max(),(px[...,3]>0).mean())

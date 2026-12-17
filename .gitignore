@@ -3,7 +3,7 @@ __pycache__/
 *.npy
 bake/tex/
 bake/outdoor.png
-bake/nav.png
+bake/nav_*.png
 bake/r/
 viewer/shots/
 *.log

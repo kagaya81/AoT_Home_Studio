@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Type D1 walkthrough</title>
-<meta name="claude:search" content="A walkable, first-person 3D model of a four-bedroom condo unit, Type D1, 95 sqm, built from its floor plan. People look around by dragging, walk with the keyboard or by clicking the floor, jump between rooms, and open a dollhouse view. Realistic baked lighting, colourful abstract rugs, marble shelves and bronze glass. Also known as a virtual tour, show flat or Matterport-style walkthrough.">
+<html lang="en"><head><meta charset="utf-8"><title>Condo unit walkthroughs</title>
+<meta name="claude:search" content="Walkable, first-person 3D models of two four-bedroom condo units, Type D1 (95 sqm) and Type D3F (111 sqm), built from their floor plans. People choose a unit type, then look around by dragging, walk with the keyboard or by clicking the floor, jump between rooms, and open a dollhouse view. Realistic baked lighting, abstract rugs, marble shelves and bronze glass. Also known as a virtual tour, show flat or Matterport-style walkthrough.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
 <style>
@@ -18,7 +18,18 @@ button:hover{background:rgba(246,240,232,.12)}button:focus-visible{outline:2px s
 #load{position:fixed;inset:0;z-index:9;background:var(--bg);display:grid;align-content:center;justify-items:start;padding:0 max(8vw,20px);gap:14px;transition:opacity .6s}#load.done{opacity:0;pointer-events:none}
 #load h1{margin:0;font-size:clamp(34px,6vw,52px);line-height:1.05;font-weight:600}#load p{margin:0;color:var(--dim);max-width:52ch}#bar{width:min(420px,100%);height:4px;background:var(--line);border-radius:2px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--hot)}
 </style>
-<div id="load"><h1>Type D1 walkthrough</h1><p>Four bedrooms, 95 sqm / 1023 sqft, built to the floor plan and lit by ray tracing.</p><div id="bar"><i></i></div><p id="msg" role="status">Loading the unit</p><p id="err"></p></div>
+<style>
+#pick{position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;display:grid;align-content:center;gap:clamp(18px,3vw,30px);padding:clamp(22px,4vw,56px) max(5vw,16px)}
+#pick h1{margin:0;font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:600}#pick header p{margin:10px 0 0;color:var(--dim);font-size:17px;max-width:56ch}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:clamp(14px,2vw,24px);max-width:1240px}
+#cards button{padding:0;text-align:left;background:#3a302a;border-radius:16px;overflow:hidden;display:grid;grid-template-rows:auto 1fr}#cards button:hover{background:#4a3d35}#cards button:focus-visible{outline-offset:3px}
+#cards img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;background:#2a2522}#cards div{padding:18px 20px 20px}#cards b{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:26px;font-weight:600;line-height:1.15}#cards b span{font-size:17px;font-weight:500;white-space:nowrap}#cards p{margin:8px 0 0;color:var(--dim)}
+@media(max-height:760px){#pick{align-content:start}}@media(max-width:620px){#cards img{aspect-ratio:2/1}}
+</style>
+<main id="pick" hidden><header><h1>Choose a unit to walk through</h1><p>Both have four bedrooms and share the same interior design. Each loads about 20 MB.</p></header>
+<div id="cards"><button data-unit="d1"><img src="img/d1.webp" alt="Cutaway view of Type D1 from above"><div><b>Type D1 <span>95 sqm / 1023 sqft</span></b><p>Compact layout with a bar table and a 6 sqm balcony. Based on the showflat.</p></div></button>
+<button data-unit="d3f"><img src="img/d3f.webp" alt="Cutaway view of Type D3F from above"><div><b>Type D3F <span>111 sqm / 1195 sqft</span></b><p>Wider living room with a flexi space, dining for six and an 11 sqm balcony. Furnished in the D1 style, as there is no showflat.</p></div></button></div></main>
+<div id="load" hidden><h1>Type D1 walkthrough</h1><p>Four bedrooms, 95 sqm / 1023 sqft, built to the floor plan and lit by ray tracing.</p><div id="bar"><i></i></div><p id="msg" role="status">Loading the unit</p><p id="err"></p></div>
 <style>
 #top{position:fixed;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}#top>*{pointer-events:auto;background:var(--glass);border-radius:12px}
 #where{padding:10px 16px}#where b{display:block;font-size:19px;font-weight:600;line-height:1.2}#where span{color:var(--dim);font-size:13px}#tools{display:flex;flex:none;padding:3px;gap:2px}#tools button{white-space:nowrap}
@@ -28,10 +39,10 @@ button:hover{background:rgba(246,240,232,.12)}button:focus-visible{outline:2px s
 #pad{position:fixed;right:14px;bottom:80px;display:none;grid-template:repeat(2,54px)/repeat(3,54px);gap:5px}#pad button{background:var(--glass);padding:0;display:grid;place-items:center}#pad button{grid-row:2}#pad [data-k=tl]{grid-column:1}#pad [data-k=b]{grid-column:2}#pad [data-k=tr]{grid-column:3}#pad [data-k=f]{grid-area:1/2}#pad svg{width:22px}@media(pointer:coarse){#pad{display:grid}}
 #hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--glass);border-radius:12px;padding:14px 20px;text-align:center;pointer-events:none;opacity:0;transition:opacity .5s;width:max-content;max-width:calc(100% - 40px)}.ready #hint{opacity:1}.ready #hint.off{opacity:0}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .18s}#fade.on{opacity:1}
-#api{font-variant-numeric:tabular-nums}@media(max-width:620px){#where span.x{display:none}#tools button{padding:0 12px}#full{display:none}}
+#api{font-variant-numeric:tabular-nums}@media(max-width:620px){#where span.x,#api{display:none}#where{padding:8px 13px}#where b{font-size:17px}#tools button{padding:0 12px}#full{display:none}}
 </style>
 <div id="fade"></div>
-<div id="top"><div id="where"><b id="room">Living and dining</b><span><span class="x">Type D1, 95 sqm. Running on </span><span id="api">WebGPU</span></span></div><div id="tools"><button id="planb" aria-pressed="true">Plan</button><button id="doll" aria-pressed="false">Dollhouse</button><button id="full">Full screen</button></div></div>
+<div id="top"><div id="where"><b id="room">Living room</b><span><span id="unit"></span><span class="x" id="size"></span><span id="api">WebGPU</span></span></div><div id="tools"><button id="units">Units</button><button id="planb" aria-pressed="true">Plan</button><button id="doll" aria-pressed="false">Dollhouse</button><button id="full">Full screen</button></div></div>
 <div id="plan"><svg viewBox="322 52 526 422" role="img" aria-label="Floor plan showing where you are"></svg></div>
 <div id="pad" aria-label="Walk"><button data-k="f" aria-label="Forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 15l7-7 7 7"/></svg></button><button data-k="tl" aria-label="Turn left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 5l-7 7 7 7"/></svg></button><button data-k="b" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 9l7 7 7-7"/></svg></button><button data-k="tr" aria-label="Turn right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 5l7 7-7 7"/></svg></button></div>
 <div id="hint">Drag to look around. Click the floor to walk there, or use W A S D.</div>

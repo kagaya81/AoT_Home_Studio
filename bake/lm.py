@@ -1,5 +1,6 @@
-import numpy as np,cv2,sys,time
-L=np.load('lm_raw.npy').astype('f'); a=L[...,3]>0; rgb=np.ascontiguousarray(L[...,:3]); print('max',rgb.max(),'mean',rgb[a].mean(), 'pct',np.percentile(rgb[a],[5,50,95,99.5]))
+import numpy as np,cv2,sys,time,os
+UNIT=os.environ.get('UNIT','d1')
+L=np.load(f'lm_raw_{UNIT}.npy').astype('f'); a=L[...,3]>0; rgb=np.ascontiguousarray(L[...,:3]); print('max',rgb.max(),'mean',rgb[a].mean(), 'pct',np.percentile(rgb[a],[5,50,95,99.5]))
 def dilate(rgb,a,n):
     rgb=rgb.copy();a=a.copy(); k=np.ones((3,3),'f')
     for _ in range(n):
@@ -17,5 +18,5 @@ except Exception as e:
 res=dilate(np.where(a[...,None],res,0),a,5); MAX=8.
 k=res/(1+np.maximum(res-4,0)/8)   # gentle knee for lamp hot spots
 e=np.clip(k/MAX,0,1)**(1/2.2)*255; e=np.clip(e+(np.random.default_rng(0).random(e.shape[:2])[...,None]-.5)*.9*a[...,None],0,255).round().astype(np.uint8)
-cv2.imwrite('../viewer/pub/lm.webp',e[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,int(next((x for x in sys.argv[1:] if x.isdigit()),'90'))]); np.save('lm_dn.npy',res.astype(np.float16))
-import os; print(os.path.getsize('../viewer/pub/lm.webp')/1e6,'MB')
+cv2.imwrite('../viewer/pub/'+UNIT+'/lm.webp',e[...,::-1],[cv2.IMWRITE_WEBP_QUALITY,int(next((x for x in sys.argv[1:] if x.isdigit()),'99'))])
+import os; print(os.path.getsize('../viewer/pub/'+UNIT+'/lm.webp')/1e6,'MB')
