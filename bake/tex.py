@@ -160,3 +160,53 @@ save('cush_geo',o*(.92+.06*wv)[...,None],85)
 f=noise(h,w,1.3,591,lo=6); o=mix(const(h,w,'#e4ddd0'),C('#24384f'),ss(.55,.62,f)); o=mix(o,C('#9aa3a6'),ss(-.7,-.78,f)); save('cush_ink',o*(.92+.06*wv)[...,None],85)
 f=np.sin((x*1.0+.06*np.sin(y*14)+.02*noise(h,w,1.6,595,lo=3))*60); save('zebra',mix(const(h,w,'#f1ece2'),C('#1d1b1a'),ss(-.05,.15,f+.5*np.sin(y*9))),84)
 save('throw',mix(const(h,w,'#7f898c'),C('#b4b5b0'),ss(-.8,1.1,noise(h,w,.35,597,lo=20,ax=5.,ay=.6)))*(.82+.2*wv)[...,None],84)
+# ---------------- Type C2P: swirl-band living carpet, grey marbled bedroom carpet, leaf and giraffe mural, woven wallcovering
+h,w=2304,1152
+f=noise(h,w,3.2,701,lo=1,hi=5,ax=1.,ay=.5)+.06*noise(h,w,2.4,702,lo=4,hi=9)
+g=np.gradient(f); gm=np.hypot(*g)+1e-5; K=1.1; ph=f*K; fr=ph-np.floor(ph)
+d=np.abs(fr-.5)/(gm*K)          # pixel distance to the band centre line
+wd=13+12*ss(-1,1.4,noise(h,w,2.5,703,lo=1,hi=6))
+o=const(h,w,'#ebe5db')*(1+.03*noise(h,w,1.,704,lo=6))[...,None]
+o=mix(o,C('#c8b29b'),ss(wd+6,wd+4,d)*.6); o=mix(o,C('#4c3326')*(1+.06*noise(h,w,1.2,705,lo=8))[...,None],ss(wd,wd-2.5,d))
+o=mix(o,C('#8e6a52'),ss(2.5,1,np.abs(d-wd*.45))*ss(wd,wd-2,d)*.5)
+save('rug_c2p',o+pile(h,w,706,9),85)
+h=w=1024; v=warp(noise(h,w,1.9,711,lo=2,ax=1.,ay=.6),noise(h,w,1.6,712)*40,noise(h,w,1.6,713)*40)
+o=const(h,w,'#d9d8d6')*(1+.03*noise(h,w,1.,714,lo=5))[...,None]; o=mix(o,C('#f2f1ef'),ss(-.4,1.1,v)*.7)
+l=np.abs(warp(noise(h,w,2.3,715,lo=2),noise(h,w,1.4,716)*60,noise(h,w,1.4,717)*60)); o=mix(o,C('#9a9796'),ss(.06,.01,l)*.75); o=mix(o,C('#b9a98f'),ss(.03,.0,np.abs(l-.25))*.35)
+save('rug_c2m',o+pile(h,w,718,7),85)
+# mural: banana leaves and a giraffe, soft grey-blue wash
+H_=2048; im=np.zeros((H_,H_,3),np.uint8); im[:]=(226,230,233)[::-1]
+r_=np.random.default_rng(5)
+bg=(noise(H_//2,H_//2,1.5,721,lo=2)*9)[...,None]; im=np.clip(im.astype(np.float32)+cv2.resize(bg,(H_,H_))[...,None],0,255).astype(np.uint8)
+def leaf(c,ang,L,Wd,col,mid):
+    t=np.linspace(0,1,40); a=np.radians(ang); bend=.18*L
+    sp=np.c_[c[0]+np.cos(a)*t*L+np.sin(a)*bend*t*t, c[1]-np.sin(a)*t*L+np.cos(a)*bend*t*t]
+    nx,ny=-np.sin(a),-np.cos(a); wv_=Wd*np.sin(np.pi*t)**.7*(1+.08*np.sin(t*55))
+    for side,cc in((1,col),(-1,tuple(int(v*.86) for v in col))):
+        pts=np.r_[sp,(sp+side*np.c_[nx*wv_,ny*wv_])[::-1]].astype(np.int32); cv2.fillPoly(im,[pts],cc,cv2.LINE_AA)
+        for k in np.linspace(.08,.95,16): p0=sp[int(k*39)]; p1=p0+side*np.array([nx,ny])*wv_[int(k*39)]*.95+np.array([np.cos(a),-np.sin(a)])*Wd*.35; cv2.line(im,tuple(p0.astype(int)),tuple(p1.astype(int)),tuple(int(v*.78) for v in cc),3,cv2.LINE_AA)
+    cv2.polylines(im,[sp.astype(np.int32)],False,mid,6,cv2.LINE_AA)
+    cv2.line(im,tuple(c),tuple((np.array(c)+[np.cos(a+.15)*-L*.35,L*.55]).astype(int)),mid,9,cv2.LINE_AA)
+for c,ang,L,Wd,col in (((380,1500),70,900,170,(150,140,128)),((300,1600),110,800,150,(124,118,110)),((520,1650),40,760,140,(170,164,156)),((1750,1450),120,850,170,(140,132,122)),((1850,1700),150,700,140,(120,116,110)),((1640,1700),80,950,150,(168,160,150)),((150,1900),20,600,120,(110,108,104))):
+    leaf(c,ang,L,Wd,col[::-1],(205,205,200))
+# giraffe: neck and head, spotted
+g=np.zeros((H_,H_),np.uint8); neck=np.array([[880,2048],[1140,2048],[1090,900],[1040,560],[960,560],[930,900]],np.int32); cv2.fillPoly(g,[neck],255,cv2.LINE_AA)
+cv2.ellipse(g,(1060,520),(140,62),-28,0,360,255,-1,cv2.LINE_AA); cv2.ellipse(g,(1180,470),(70,44),-28,0,360,255,-1,cv2.LINE_AA)
+for x0 in(985,1030): cv2.line(g,(x0,480),(x0-20,380),255,16,cv2.LINE_AA); cv2.circle(g,(x0-20,378),17,255,-1,cv2.LINE_AA)
+cv2.ellipse(g,(950,470),(55,22),25,0,360,255,-1,cv2.LINE_AA)
+gm_=cv2.GaussianBlur(g,(3,3),0).astype(np.float32)/255; yy,xx=np.mgrid[0:H_,0:H_]
+pts=np.c_[r_.uniform(820,1220,90),r_.uniform(560,2048,90)]; dd=np.full((H_,H_),1e9,np.float32); d2=dd.copy()
+for p in pts: q=(xx-p[0])**2+(yy-p[1])**2; d2=np.minimum(d2,np.maximum(dd,q)); dd=np.minimum(dd,q)
+edge=(np.sqrt(d2)-np.sqrt(dd)); spot=(edge>14).astype(np.float32)*(yy>600)
+body=np.float32([235,226,208])[::-1]; sp_c=np.float32([196,142,98])[::-1]
+gi=body*(1-spot[...,None])+sp_c*spot[...,None]; gi*= (1-.12*(xx>1080)*(yy>600))[...,None]
+im=(im.astype(np.float32)*(1-gm_[...,None])+gi*gm_[...,None]); cv2.circle(im,(1205,455),9,(60,60,60),-1,cv2.LINE_AA)
+for c,ang,L,Wd,col in (((1350,2048),95,1000,190,(178,172,164)),((700,2048),85,700,130,(160,156,150))):
+    pass
+im=cv2.resize(np.clip(im,0,255).astype(np.uint8),(1024,1024),interpolation=cv2.INTER_AREA).astype(np.float32)[...,::-1]
+im=im*.85+.15*im.mean(-1,keepdims=True); save('mural',im*(1+.02*noise(1024,1024,.2,722,lo=60))[...,None],88)
+h=w=512; f=np.sin(np.arange(w)*2*np.pi/6)[None]*np.ones((h,1)); g_=np.sin(np.arange(h)*2*np.pi/6)[:,None]*np.ones((1,w))
+save('weavewall',const(h,w,'#d8d2c9')*(1+.035*f*g_+.03*noise(h,w,.4,731,lo=30)+.02*noise(h,w,1.3,732,lo=3))[...,None],86)
+h=w=512; y,x=np.mgrid[0:h,0:w]/w; q=(np.abs(((x*8)%1)-.5)<.42)&(np.abs(((y*8+.5*(np.floor(x*8)%2))%1)-.5)<.42)
+save('quilt',const(h,w,'#f1efeb')*(1-.035*(1-q)-.05*np.hypot((x*8)%1-.5,(y*8+.5*(np.floor(x*8)%2))%1-.5))[...,None],86)
+h=w=512; save('knit',const(h,w,'#c79a4b')*(.82+.2*np.abs(np.sin(x*w/5))*np.abs(np.sin(y*w/9+np.sin(x*w/5))))[...,None],85)

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Condo unit walkthroughs</title>
-<meta name="claude:search" content="Walkable, first-person 3D models of three condo units, Type C4S (88 sqm, three bedrooms and a study), Type D1 (95 sqm, four bedrooms) and Type D3F (111 sqm, four bedrooms), built from their floor plans. People choose a unit type, then look around by dragging, walk with the keyboard or by clicking the floor, jump between rooms, and open a dollhouse view. Realistic baked lighting, abstract rugs, marble shelves and bronze glass. Also known as a virtual tour, show flat or Matterport-style walkthrough.">
+<meta name="claude:search" content="Walkable, first-person 3D models of four condo units, Type C2P (81 sqm, three bedrooms), Type C4S (88 sqm, three bedrooms and a study), Type D1 (95 sqm, four bedrooms) and Type D3F (111 sqm, four bedrooms), built from their floor plans. People choose a unit type, then look around by dragging, walk with the keyboard or by clicking the floor, jump between rooms, and open a dollhouse view. Realistic baked lighting, abstract rugs, marble shelves and bronze glass. Also known as a virtual tour, show flat or Matterport-style walkthrough.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
 <style>
@@ -21,13 +21,14 @@ button:hover{background:rgba(246,240,232,.12)}button:focus-visible{outline:2px s
 <style>
 #pick{position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;display:grid;align-content:center;gap:clamp(18px,3vw,30px);padding:clamp(22px,4vw,56px) max(5vw,16px)}
 #pick h1{margin:0;font-size:clamp(32px,5vw,52px);line-height:1.05;font-weight:600}#pick header p{margin:10px 0 0;color:var(--dim);font-size:17px;max-width:56ch}
-#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:clamp(14px,2vw,24px);max-width:1240px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:clamp(14px,2vw,22px);max-width:1000px}
 #cards button{padding:0;text-align:left;background:#3a302a;border-radius:16px;overflow:hidden;display:grid;grid-template-rows:auto 1fr}#cards button:hover{background:#4a3d35}#cards button:focus-visible{outline-offset:3px}
 #cards img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;background:#2a2522}#cards div{padding:18px 20px 20px}#cards b{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:26px;font-weight:600;line-height:1.15}#cards b span{font-size:17px;font-weight:500;white-space:nowrap}#cards p{margin:8px 0 0;color:var(--dim)}
 @media(max-height:760px){#pick{align-content:start}}@media(max-width:620px){#cards img{aspect-ratio:2/1}}
 </style>
-<main id="pick" hidden><header><h1>Choose a unit to walk through</h1><p>Three layouts, each built to its floor plan. Each loads about 20 MB.</p></header>
-<div id="cards"><button data-unit="c4s"><img src="img/c4s.webp" alt="Cutaway view of Type C4S from above"><div><b>Type C4S <span>88 sqm / 947 sqft</span></b><p>Three bedrooms and a study, in pale stone and oak. Based on its own showflat, with two bedrooms joined as a children's suite.</p></div></button>
+<main id="pick" hidden><header><h1>Choose a unit to walk through</h1><p>Four layouts, each built to its floor plan. Each loads about 20 MB.</p></header>
+<div id="cards"><button data-unit="c2p"><img src="img/c2p.webp" alt="Cutaway view of Type C2P from above"><div><b>Type C2P <span>81 sqm / 872 sqft</span></b><p>Three bedrooms around one long living and dining room. Based on its own showflat, with flowing banded carpet and mirrored walls.</p></div></button>
+<button data-unit="c4s"><img src="img/c4s.webp" alt="Cutaway view of Type C4S from above"><div><b>Type C4S <span>88 sqm / 947 sqft</span></b><p>Three bedrooms and a study, in pale stone and oak. Based on its own showflat, with two bedrooms joined as a children's suite.</p></div></button>
 <button data-unit="d1"><img src="img/d1.webp" alt="Cutaway view of Type D1 from above"><div><b>Type D1 <span>95 sqm / 1023 sqft</span></b><p>Four bedrooms, a bar table and a 6 sqm balcony. Based on the showflat.</p></div></button>
 <button data-unit="d3f"><img src="img/d3f.webp" alt="Cutaway view of Type D3F from above"><div><b>Type D3F <span>111 sqm / 1195 sqft</span></b><p>Four bedrooms, a wider living room with a flexi space, dining for six and an 11 sqm balcony. Furnished in the D1 style, as there is no showflat.</p></div></button></div></main>
 <div id="load" hidden><h1>Type D1 walkthrough</h1><p>Four bedrooms, 95 sqm / 1023 sqft, built to the floor plan and lit by ray tracing.</p><div id="bar"><i></i></div><p id="msg" role="status">Loading the unit</p><p id="err"></p></div>

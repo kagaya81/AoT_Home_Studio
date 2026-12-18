@@ -1,9 +1,10 @@
-# loads the unit named by the UNIT environment variable (d1, d3f or c4s)
+# loads the unit named by the UNIT environment variable (d1, d3f, c4s or c2p)
 import os
 UNIT=os.environ.get('UNIT','d1')
 if UNIT=='d1': from scene_d1 import *
 elif UNIT=='d3f': from scene_d3f import *
 elif UNIT=='c4s': from scene_c4s import *
+elif UNIT=='c2p': from scene_c2p import *
 else: raise SystemExit('unknown UNIT '+UNIT)
 OUT=f'../viewer/pub/{UNIT}/'; os.makedirs(OUT,exist_ok=True)
 if __name__=='__main__':
