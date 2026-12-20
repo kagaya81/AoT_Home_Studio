@@ -50,7 +50,7 @@ n,lab,st,ce=cv2.connectedComponentsWithStats(er,connectivity=4)
 start=lab[int(Y(START[1])/CS),int(X(START[0])/CS)]; nav=lab==start
 print('comps',[(i,st[i][4]) for i in range(n)],'start',start)
 rooms={}
-HT=dict(corridor=HC,mbath=HC,bath2=HC,wc=HC,kitchen=HC,hs=2.6,living=H,balcony=H)
+HT=dict(corridor=HC,mbath=HC,bath2=HC,wc=HC,kitchen=HC,dry=HC,hs=2.6,living=H,balcony=H)
 for r,(a,b,c_,d) in RC.items():
     s_=nav[int(Y(d)/CS):int(Y(b)/CS),int(X(a)/CS):int(X(c_)/CS)].mean(); print(r,'walk frac',round(float(s_),2)); rooms[r]=dict(lo=[round(X(a),3),round(Y(d),3),0],hi=[round(X(c_),3),round(Y(b),3),HT.get(r,2.7)],p=[round(X(PC[r][0]),3),round(Y(PC[r][1]),3),1.45])
 vs=np.where(nav[::-1],255,0).astype(np.uint8); vs=cv2.resize(np.where(walk[::-1],90,0).astype(np.uint8)|vs,None,fx=3,fy=3,interpolation=0); cv2.imwrite(f'nav_{UNIT}.png',vs)

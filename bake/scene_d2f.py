@@ -4,6 +4,7 @@
 import geo
 geo.OY[0]=510
 from rooms import *
+from library import *
 pillow.__defaults__=(12,True,.001,2.6)
 # ---- borrowed from scene_c4s.py and scene_c2p.py: copied, then placed with offsets ----
 mat('limew','limewash',rough=.78,tile=2.2,spec=.35); mat('trav','travertine',rough=.4,tile=1.5,grain='z'); mat('travH','travertine',rough=.34,tile=1.5); mat('travY','travertine',rough=.34,tile=1.5,grain='y')
@@ -195,13 +196,13 @@ c('out',300,-20,980,38,-1,3.2); c('out',606,38,620,74,-1,3.2); c('out',617,38,71
 c('out',300,100,386,320,-1,3.2); c('out',617,371,716,420,-1,3.2); c('out',716,412,970,520,-1,3.2); c('out',841,371,970,412,-1,3.2); c('out',568,409,616,500,-1,3.2)
 HN=2.6
 c('balcony',392,43,606,103,0,H); c('balcony',392,103,587,128,0,H); c('balcony',392,128,587,133,0,2.42); c('balcony',392,38,606,43,1.05,H)
-c('living',392,133,612,284,0,H); c('living',392,284,504,326,0,H); c('living',333,326,504,390,0,HN); c('living',453,390,504,404,0,HN); c('living',386,160,392,209,.62,2.5); c('living',533,284,570,289,0,DH)
+c('living',392,133,612,284,0,H); c('living',392,284,504,326,0,H); c('living',333,326,504,390,0,HN); c('living',453,390,504,404,0,HN); c('living',386,160,392,209,.62,2.5); 
 c('corridor',612,241,836,284,0,HC); c('corridor',677,237,717,241,0,DH); c('corridor',731,237,771,241,0,DH); c('corridor',836,245,841,281,0,DH); c('corridor',656,284,690,288,0,DH); c('corridor',731,284,771,288,0,DH)
 c('bed3',617,105,718,237,0,2.7); c('bed2',729,105,832,237,0,2.7); c('master',841,118,957,284,0,2.7); c('bed4',729,288,831,408,0,2.7)
 c('bed3',617,101,718,105,.06,2.5); c('bed2',729,101,832,105,.06,2.5); c('master',841,114,957,118,.06,2.5); c('bed4',729,408,831,412,.06,2.5)
 c('master',847,284,887,288,0,DH); c('mbath',841,288,957,341,0,HC); c('mbath',841,341,916,367,0,HC); c('mbath',850,367,905,371,1.15,2.15)
 c('bath2',654,288,714,367,0,HC); c('bath2',617,318,654,367,0,HC); c('bath2',652,367,682,371,1.15,2.15)
-c('kitchen',509,289,608,408,0,HC); c('kitchen',453,408,565,449,0,HC); c('kitchen',470,449,508,487,0,HC); c('kitchen',504,292,509,345,1.05,2.2); c('kitchen',565,412,568,447,.95,2.2)
+c('dry',509,284,608,336,0,HC); c('kitchen',509,336,608,408,0,HC); c('kitchen',453,408,565,449,0,HC); c('kitchen',470,449,508,487,0,HC); c('dry',504,290,509,330,1.05,2.2); c('kitchen',565,412,568,447,.95,2.2)
 c('wc',509,453,565,487,0,HC); c('kitchen',512,449,538,453,0,DH); c('hs',386,400,442,487,0,HC); c('kitchen',442,416,453,445,0,DH)
 def smat(r,ax,s,p):
     x,y=px(p[0]),py(p[1])
@@ -211,10 +212,10 @@ def smat(r,ax,s,p):
             if 412<x<536 and 140<y<234: return 'rug_c4l'
             if 392<x<504 and 262<y<330: return 'rug_c2p'
             return 'oakl' if y<326 else 'travH'
-        return dict(balcony='tile_beige',corridor='oakl',master='rug_c4m',bed2='oakl',bed3='oakl',bed4='oakl',mbath='floor_tile',bath2='floor_tile',wc='floor_tile',kitchen='floor_tile',hs='floor_tile')[r]
+        return dict(dry='oakl',balcony='tile_beige',corridor='oakl',master='rug_c4m',bed2='oakl',bed3='oakl',bed4='oakl',mbath='floor_tile',bath2='floor_tile',wc='floor_tile',kitchen='floor_tile',hs='floor_tile')[r]
     if ax==2: return 'ceil'
     if r in('mbath','bath2','wc'): return 'stone'
-    if r=='kitchen': return 'kstone' if .88<p[2]<1.55 else 'paint'
+    if r in('kitchen','dry'): return 'kstone' if .88<p[2]<1.55 and not(r=='dry' and x<510) else 'paint'
     if r in('hs','balcony'): return 'paint'
     if r=='living' and y>326: return 'limew'
     if r=='master': return 'fab'
@@ -226,8 +227,6 @@ door('corridor',677,237,717,241); door('corridor',731,237,771,241); door('corrid
 door('kitchen',512,449,538,453,m=('white','white')); door('kitchen',442,416,453,445,m=('white','white'))
 with room('living'):
     B('frame',333,333,334.4,383,0,2.24,.003,skip='-z'); B('dark',334.2,336,335.2,380,0,2.18,.003); tube('steel',[(X(335.8),Y(372),.9),(X(336.4),Y(372),.9),(X(336.4),Y(372),1.25),(X(335.8),Y(372),1.25)],.011)
-    for x in(533,570): B('frame',x-1,283.4,x+1,289.6,0,DH,.003,skip='-z')
-    B('frameH',532,283.4,571,289.6,DH-.05,DH+.012,.003)
 # ---------------- windows and curtains
 window('bed3',617,718,103,.06,2.5,[667]); window('bed2',729,832,103,.06,2.5,[780]); window('master',841,957,116,.06,2.5,[899]); window('bed4',729,831,410,.06,2.5,[780],s=-1)
 pel('master',841,957,118,124.5); pel('bed4',729,831,401.5,408); pel('bed3',617,718,105,111.5); pel('bed2',729,832,105,111.5)
@@ -248,9 +247,9 @@ with room('kitchen'):
     for y in(412,429.5,447): B('white',564.6,y-.8,568.4,y+.8,.95,2.2,.003)
     for z in(.95,2.2): B('white',564.6,412,568.4,447,z-.02,z+.02,.003)
     B('glass',566.3,412,566.7,447,.95,2.2,0,skip='-y+y-z+z+x',col=False)
-    B('glass',506.3,292,506.7,345,1.05,2.2,0,skip='-y+y-z+z',col=False)
-    for y in(292,345): B('bronzeO',505.5,y-.6,507.5,y+.6,1.05,2.2,.002,col=False)
-    B('bronzeO',505.5,292,507.5,345,2.18,2.21,.002,col=False)
+    B('glass',506.3,290,506.7,330,1.05,2.2,0,skip='-y+y-z+z',col=False)
+    for y in(290,330): B('bronzeO',505.5,y-.6,507.5,y+.6,1.05,2.2,.002,col=False)
+    B('bronzeO',505.5,290,507.5,330,2.18,2.21,.002,col=False)
 with room('balcony'):
     for x in(392.5,489.5,586.5): B('winf',x-1,127.6,x+1,133.4,0,2.42,.003)
     B('winf',392,127.6,587,133.4,2.34,2.42,.003); B('blackm',392,127.8,587,133.2,0,.012,.002,col=False)
@@ -331,34 +330,44 @@ with room('mbath'):
 with room('wc'):
     toilet(565,470,90); box('ceramic',X(513),Y(487),.78,X(529),Y(479.5),.90,.02,k=3); tube('chrome',spline([(X(521),Y(486.4),.9),(X(521),Y(486.4),.98),(X(521),Y(483),.99)],5),.011,8)
     B('mirror',513,486.4,529,486.8,1.15,1.85,0,skip='-y-x+x-z+z',col=False); spot(537,470,HC,1.4)
-# ---------------- kitchen: C2P oak uppers and greige base, sink under a glass window to the foyer
+# ---------------- dry kitchen (library set after the Rivelle showflat): quartz peninsula open to the living room,
+# glass screen over its sink, greige tall units with the fridge and a lit niche, LED cove at the bulkhead
+with room('dry'):
+    peninsula(509,286,568,309,sink=(512,528),front='-y',waterfall='+x'); screen(509.5,532,286.6,.9,2.4)
+    tall_unit(583,289,608,336,face='-x',fridge=(289,306)); cove(509,284,608,284,2.4,face='-y')
+    lathe('p_wood',[(0,.901),(.17,.901),(.18,.915),(.17,.92),(0,.912)],32,(X(550),Y(296),0),col=False)
+    lathe('glass',[(0,.915),(.05,.915),(.065,.98),(.045,1.08),(.02,1.13),(.022,1.2),(0,1.2)],20,(X(547),Y(295),0),col=False)
+    for dx in(3.2,5.2): lathe('p_smoke',[(0,.915),(.028,.915),(.03,.99),(0,.98)],14,(X(550+dx),Y(298),0),col=False)
+    lathe('p_white',[(0,.901),(.06,.901),(.13,.95),(.135,.96),(0,.93)],28,(X(560),Y(302),0),col=False); blobs('p_lime',(X(560),Y(302),.95),[(.04,0,.035,.035,1),(-.03,.03,.035,.035,1),(0,-.04,.035,.035,1)])
+    for x,y in((530,298),(560,322),(595,312)): spot(x,y,HC,.85)
+# ---------------- wet kitchen behind the glass partition: C2P oak uppers and greige base
 with room('kitchen'):
     W=(1,.86,.7)
-    B('kcab',509,291,533,404,.1,.86,.002); B('dark',509,291,532.4,404,0,.1,.002)
-    for y in(310,326,345,364,384): B('dark',532.8,y-.1,533.2,y+.1,.1,.86,0,col=False)
-    sy0,sy1=303,331
-    for a,b,c_,d in((509,291,534.5,sy0),(509,sy1,534.5,404),(509,sy0,512.5,sy1),(529,sy0,534.5,sy1)): B('quartz_top',a,b,c_,d,.86,.9,.0)
+    partition(509,608,337.5,door=(540,572))
+    B('kcab',509,340,533,404,.1,.86,.002); B('dark',509,340,532.4,404,0,.1,.002)
+    for y in(356,382): B('dark',532.8,y-.1,533.2,y+.1,.1,.86,0,col=False)
+    sy0,sy1=356,382
+    for a,b,c_,d in((509,340,534.5,sy0),(509,sy1,534.5,404),(509,sy0,512.5,sy1),(529,sy0,534.5,sy1)): B('quartz_top',a,b,c_,d,.86,.9,.0)
     for a,b,c_,d in((512.5,sy0,513,sy1),(528.5,sy0,529,sy1),(512.5,sy0,529,sy0+.5),(512.5,sy1-.5,529,sy1)): B('steel',a,b,c_,d,.70,.895,0)
-    B('steel',512.5,sy0,529,sy1,.695,.70,0); tube('chrome',spline([(X(510.5),Y(317),.9),(X(510.5),Y(317),1.2),(X(512.5),Y(317),1.27),(X(516.5),Y(317),1.24),(X(517.5),Y(317),1.16)],6),.011,10); cyl('chrome',X(510.5),Y(317),.9,.95,.02,16)
-    for a,b in((345,374),(374,404)): B('oakk',509,a+.12,523,b-.12,1.55,2.4,.002)
-    B('ledw',518,346,519,403,1.542,1.548,0,col=False); area((X(515),Y(375),1.53),(-.2,0,-1),(0,1,0),1.3,.03,.7,W)
-    bottle(513,295,.9,'p_green',.8,'p_black'); lathe('p_wood',[(0,.901),(.1,.902),(.12,.93),(0,.92)],24,(X(516),Y(390),0),col=False)
-    B('oakk',575,290,607,322,0,2.4,.003); B('dark',574.6,306,575,306.2,.05,2.35,0,col=False); B('steel',574,303,574.8,309,.95,1.45,.003,col=False)
-    B('dark',583.5,322,608,404,0,.1,.002)
-    for a,b in((322,346),(346,382),(382,404)): B('kcab',583,a+.12,608,b-.12,.1,.86,.002)
-    B('quartz_top',582,322,608,404,.86,.9,.004); B('p_black',586,348,604,381,.9,.907,.003)
+    B('steel',512.5,sy0,529,sy1,.695,.70,0); tube('chrome',spline([(X(510.5),Y(369),.9),(X(510.5),Y(369),1.2),(X(512.5),Y(369),1.27),(X(516.5),Y(369),1.24),(X(517.5),Y(369),1.16)],6),.011,10); cyl('chrome',X(510.5),Y(369),.9,.95,.02,16)
+    for a,b in((340,372),(372,404)): B('oakk',509,a+.12,523,b-.12,1.55,2.4,.002)
+    B('ledw',518,341,519,403,1.542,1.548,0,col=False); area((X(515),Y(372),1.53),(-.2,0,-1),(0,1,0),1.4,.03,.7,W)
+    bottle(513,346,.9,'p_green',.8,'p_black'); lathe('p_wood',[(0,.901),(.1,.902),(.12,.93),(0,.92)],24,(X(516),Y(392),0),col=False)
+    B('dark',583.5,340,608,404,0,.1,.002)
+    for a,b in((340,348),(348,382),(382,404)): B('kcab',583,a+.12,608,b-.12,.1,.86,.002)
+    B('quartz_top',582,340,608,404,.86,.9,.004); B('p_black',586,348,604,381,.9,.907,.003)
     for y,rr in((356,.085),(372,.1)):
         cyl('steel',X(595),Y(y),.907,.92,rr*.55,20)
         for a in range(4): an=a*np.pi/2+.4; tube('blackm',[(X(595)+.03*np.cos(an),Y(y)+.03*np.sin(an),.945),(X(595)+rr*1.25*np.cos(an),Y(y)+rr*1.25*np.sin(an),.945),(X(595)+rr*1.25*np.cos(an),Y(y)+rr*1.25*np.sin(an),.91)],.006,6)
     B('p_black',582.6,348.5,583.1,380.5,.12,.72,.002,col=False); B('steel',582.2,349,583,380,.68,.70,.002,col=False)
-    for a,b in((322,348),(348,381),(381,404)): B('oakk',593.5,a+.12,608,b-.12,1.55,2.4,.002)
-    B('p_black',592.5,348.5,608,380.5,1.5,1.55,.003); B('ledw',598,323,599,403,1.542,1.548,0,col=False); area((X(600),Y(362),1.53),(.2,0,-1),(0,1,0),1.8,.03,.9,W)
-    vase('p_cream',600,330,.9,.8,1); bottle(602,395,.9,s=.9,cap='p_white')
+    for a,b in((340,348),(348,381),(381,404)): B('oakk',593.5,a+.12,608,b-.12,1.55,2.4,.002)
+    B('p_black',592.5,348.5,608,380.5,1.5,1.55,.003); B('ledw',598,341,599,403,1.542,1.548,0,col=False); area((X(600),Y(372),1.53),(.2,0,-1),(0,1,0),1.4,.03,.9,W)
+    bottle(602,395,.9,s=.9,cap='p_white'); vase('p_cream',602,343,.9,.7,1)
     B('white',471,456,507,486,0,.85,.01)
     with xf(T(X(489),Y(455.8),.42)@Rx(90)): cyl('p_grey',0,0,0,.012,.2,28,col=False); cyl('p_black',0,0,.012,.02,.16,28,col=False)
     B('quartz_top',470,455,508,487,.86,.89,.003); blob('towel',(X(475),Y(484),.89),(X(490),Y(470),.97),.025,n=4,col=False)
     for y in(418,424): tube('steel',[(X(455),Y(y),2.16),(X(563),Y(y),2.16)],.010,10,col=False)
-    for x,y in((545,310),(545,365),(520,425),(490,470)): spot(x,y,HC,.9,col=W)
+    for x,y in((555,365),(555,392),(520,425),(490,470)): spot(x,y,HC,.9,col=W)
 # ---------------- household shelter: C2P walnut shelves
 with room('hs'):
     B('wbuilt',386,402,406,485,0,.86,.003); B('quartz_top',386,402,406.5,485,.86,.89,.003)
@@ -370,6 +379,6 @@ D_=(.78,.9,1.0)
 for x0,x1,y in((618,717,107),(730,831,107),(842,956,120)): area(((X(x0)+X(x1))/2,Y(y),1.25),(0,-1,0),(1,0,0),(x1-x0)/S,2.4,1.,D_,True)
 area((X(780),Y(406),1.25),(0,1,0),(1,0,0),2.4,2.4,1.,D_,True); area((X(500),Y(45),1.45),(0,-1,0),(1,0,0),4.8,2.5,2.,D_,True); area((X(394),Y(184.5),1.55),(1,0,0),(0,1,0),1.1,1.8,.7,D_,True)
 area((X(667),Y(365),1.65),(0,1,0),(1,0,0),.65,1.,.6,D_,True); area((X(877),Y(365),1.65),(0,1,0),(1,0,0),1.2,1.,.6,D_,True); area((X(563),Y(429.5),1.6),(-1,0,0),(0,1,0),.75,1.2,.6,D_,True)
-RC=dict(living=(333,133,612,404),balcony=(392,43,606,133),corridor=(612,237,841,288),bed3=(617,105,718,237),bed2=(729,105,832,237),master=(841,118,957,288),bed4=(729,288,831,408),mbath=(841,288,957,367),bath2=(617,288,714,367),kitchen=(453,289,608,487),wc=(509,453,565,487),hs=(386,400,442,487))
-PC=dict(living=(480,250),balcony=(490,90),corridor=(720,262),bed3=(660,200),bed2=(780,200),master=(870,240),bed4=(760,320),mbath=(880,320),bath2=(680,320),kitchen=(555,350),wc=(540,470),hs=(420,440))
+RC=dict(living=(333,133,612,404),balcony=(392,43,606,133),corridor=(612,237,841,288),bed3=(617,105,718,237),bed2=(729,105,832,237),master=(841,118,957,288),bed4=(729,288,831,408),mbath=(841,288,957,367),bath2=(617,288,714,367),dry=(509,284,608,337),kitchen=(504,337,612,487),wc=(509,453,565,487),hs=(386,400,442,487))
+PC=dict(living=(480,250),balcony=(490,90),corridor=(720,262),bed3=(660,200),bed2=(780,200),master=(870,240),bed4=(760,320),mbath=(880,320),bath2=(680,320),dry=(560,322),kitchen=(555,370),wc=(540,470),hs=(420,440))
 GRID=(15.6,11.6); SPAN=17.5; START=(480,250)
