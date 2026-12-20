@@ -7,7 +7,8 @@ elif UNIT=='c4s': from scene_c4s import *
 elif UNIT=='c2p': from scene_c2p import *
 elif UNIT=='d2f': from scene_d2f import *
 elif UNIT=='c1': from scene_c1 import *
-else: raise SystemExit('unknown UNIT '+UNIT)
+else:
+    import importlib; _m=importlib.import_module('scene_'+UNIT); globals().update({k:v for k,v in vars(_m).items() if not k.startswith('__')})
 OUT=f'../viewer/pub/{UNIT}/'; os.makedirs(OUT,exist_ok=True)
 if __name__=='__main__':
     print(len(PATCH),sum((p['P'].shape[0]-1)*(p['P'].shape[1]-1)*2 for p in PATCH),'tris'); A=0
