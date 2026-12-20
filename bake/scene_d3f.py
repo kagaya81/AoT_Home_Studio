@@ -1,8 +1,31 @@
 # Type D3F, 111 sqm. Plan pixels are shifted by (+62,+29) so the bedroom wing lands exactly on D1's modules.
-# No showflat exists for this unit: finishes and furniture are carried over from D1.
+# No showflat exists for this unit: it mixes the C2P showflat (living, dining, master, bedrooms 2 and 3, finishes)
+# with D1 pieces (bedroom 4, bathrooms, kitchen layout, balcony set).
 import geo
 geo.OY[0]=514
 from rooms import *
+pillow.__defaults__=(12,True,.001,2.6)
+FX=np.diag([-1.,1,1,1])
+# ---- finishes borrowed from scene_c2p.py ----
+mat('wallc','weavewall',rough=.85,tile=1.6,spec=.3); mat('rug_c2p','rug_c2p',rough=.95,spec=.15); mat('rug_c2m','rug_c2m',rough=.95,spec=.15)
+mat('mural','mural',rough=.8,spec=.3); mat('quilt','quilt',rough=.8,tile=.6,spec=.3); mat('knit','knit',rough=.95,tile=.35,spec=.1)
+mat('oakl','oak',col='#f4ece2',rough=.42,tile=(1.75,1.3)); mat('oakk','oak',col='#d9c4ab',rough=.45,tile=(1.2,.5),grain='z'); mat('oakkH','oak',col='#e7c9a6',rough=.45,tile=(1.2,.5))
+mat('kcab',col='#b3aaa1',rough=.4); mat('kstone','stone',col='#d8d2ca',rough=.35,tile=1.2); mat('wbuilt',col='#f1efeb',rough=.38); mat('wgloss',col='#f4f3f0',rough=.2)
+mat('panel','linen',col='#e9e6e1',rough=.8,tile=.6,spec=.3); mat('panelc','linen',col='#ece3d6',rough=.8,tile=.6,spec=.3); mat('greyup','weave',col='#a9a7a4',rough=.9,tile=.3,spec=.2)
+mat('mirt2',col='#8a8682',rough=.03,metal=1,lm=False,mirror=1); mat('wchair',col='#f2f0ec',rough=.5); mat('ochre','weave',col='#d3ac55',rough=.9,tile=.3,spec=.2)
+mat('glasst',col='#eef2f0',rough=.05,lm=False,glass=1); mat('marbleW','marble',rough=.25,tile=1.); mat('bronzeO',col='#5b4836',rough=.35,metal=1,lm=False); mat('taupec','linen',col='#9b8e83',rough=.9,tile=.5,dbl=1)
+mat('cush_geo','cush_geo',rough=.9,spec=.2); mat('cush_leaf','cush_leaf',rough=.9,spec=.2)
+mat('p_shell',col='#efe8da',rough=.55,lm=False)
+mat('cab',col='#b3aaa1',rough=.4); mat('cabup','oak',col='#d9c4ab',rough=.45,tile=(1.2,.5),grain='z')   # C2P greige base and oak uppers
+def rframe(x,yc,w,z0,z1,R,m='bronzeO',r=.008): # rounded rectangle outline in a wall plane x (from C2P)
+    y0,y1=Y(yc)-w/2,Y(yc)+w/2; P=[]
+    for cx,cz,a0 in ((y1-R,z1-R,0),(y0+R,z1-R,90),(y0+R,z0+R,180),(y1-R,z0+R,270)):
+        for a in np.linspace(a0,a0+90,8): P.append((X(x),cx+R*np.cos(np.radians(a)),cz+R*np.sin(np.radians(a))))
+    tube(m,P,r,8,closed=True,col=False)
+def chair(x,y,rz): # C2P dining chair, faces local +y
+    with xf(T(X(x),Y(y))@Rz(rz)):
+        blob('wchair',(-.22,-.22,.40),(.22,.22,.48),.04,n=8); blob('wchair',(-.21,-.27,.48),(.21,-.20,.98),.07,n=10)
+        for a,b in((-.18,-.17),(.18,-.17),(.18,.18),(-.18,.18)): tube('p_black',[(a,b,.4),(a*1.12,b*1.12,0)],.009,8)
 mat('screen',col='#0c0d10',rough=.07,lm=False)
 BD=14; MD=6      # bedroom 4 is 33 cm longer, the master 14 cm longer than in D1
 C=[]
@@ -22,16 +45,15 @@ def smat(r,ax,s,p):
     x,y=px(p[0]),py(p[1])
     if ax==2 and s>0: # floor
         if p[2]>.02: return {'master':'winf','bed2':'winf','bed3':'winf'}.get(r,'quartz_top')
-        if r=='living': return 'rug_living' if 738<x<869 else 'oakY' if x>869 else 'oak'
-        return dict(balcony='rug_living',corridor='oak',master='rug_master',bed2='oakY',bed3='oakY',bed4='oakY',mbath='floor_tile',bath2='floor_tile',wc='tile_beige',kitchen='floor_tile',hs='floor_tile')[r]
+        if r=='living': return 'rug_c2p' if 752<x<866 and 140<y<266 else 'oakl'
+        return dict(balcony='tile_beige',corridor='oakl',master='rug_c2m',bed2='oakl',bed3='oakl',bed4='oakY',mbath='floor_tile',bath2='floor_tile',wc='tile_beige',kitchen='floor_tile',hs='floor_tile')[r]
     if ax==2: return 'ceil'
     if r in('mbath','bath2'): return 'stone'
     if r=='wc': return 'tile_beige'
     if r in('hs','balcony','kitchen'): return 'paint'
-    if r=='master' and ax==0 and s<0 and y<241: return 'plaster'
     if r=='bed4' and ax==0 and s>0: return 'striated'
-    return 'linen'
-shell(C,smat,{('living','rug_living'):lambda x,y:np.stack([(x-738)/131,(y-49)/348],-1),('balcony','rug_living'):lambda x,y:np.stack([(y-49)/87,(x-655)/215],-1),('master','rug_master'):lambda x,y:np.stack([(x-328)/116,(y-116)/165],-1)})
+    return 'linen' if r=='bed4' else 'wallc'
+shell(C,smat,{('living','rug_c2p'):lambda x,y:np.stack([(x-752)/114,(y-140)/126],-1),('master','rug_c2m'):lambda x,y:np.stack([(x-328)/100,(y-121)/100],-1)})
 # ---------------- doors
 door('corridor',440,240.5,448,280.5); door('corridor',506,235,547,240); door('corridor',559,235,599,240); door('corridor',506,281,547,285); door('corridor',398,281,438,285); door('corridor',585,281,619,285)
 door('kitchen',696,281,732,287); door('kitchen',729,453,759,457,w=1.5); door('kitchen',763,416,773,443); door('living',890,339,894,395,h=2.2)
@@ -41,7 +63,7 @@ window('master',328,440,118,.06,2.5,[368,404]); window('bed2',448,549,103.5,.06,
 pel('master',328,440,121,127.5); pel('bed2',448,549,106,112.5); pel('bed3',557,657,106,112.5); pel('bed4',448,549,391.5+BD,412)
 cur('master',329,439.5,124,sd=1); cur('bed2',449,548.5,109,sd=2); cur('bed3',558,656.5,108.5,sd=3); cur('bed4',449,548.5,395+BD,'sheerp',sd=4)
 for r,a,b,y in (('master',380,396,125),('bed2',505,518,110),('bed3',582,592,109.5)):
-    with room(r): curtain(X(a),Y(y),X(b),Y(y),.015,2.6,'sheer',pl=.055,amp=.03,seed=a,col=False)
+    with room(r): curtain(X(a),Y(y),X(b),Y(y),.015,2.6,'taupec',pl=.055,amp=.03,seed=a,col=False)
 with room('bed4'):
     for a,b,sd in((449,463,5),(537,548.5,6)): curtain(X(a),Y(393.5+BD),X(b),Y(393.5+BD),.015,2.6,'sheerp',pl=.05,amp=.03,seed=sd,col=False)
 for r,x0,x1,y in (('mbath',370,396,359),('bath2',564,592,359)):
@@ -70,7 +92,7 @@ with room('balcony'): # lounge end: two armchairs and a side table
                 for b in(-.28,.28): cyl('blackm',a,b,0,.15,.012,10)
             with xf(T(0,.10,.63)@Rx(-16)): pillow('burg',.42,.42,.14,col=False)
     globals()['lounge']=lounge
-    lounge(800,94,-90); lounge(848,94,90)
+    lounge(797,96,160); lounge(851,96,200)   # both look out at the view, turned slightly towards the side table
     cyl('umber',X(824),Y(94),0,.03,.16,30); cyl('umber',X(824),Y(94),.03,.43,.035,18); cyl('marble2',X(824),Y(94),.43,.455,.25,40)
     vase('p_amber',822,90,.455,.9,0); books(827,98,.455,[('p_cream',.025),('p_teal',.02)],.2,.14,30)
     for x in(695,740,785,835):
@@ -78,47 +100,59 @@ with room('balcony'): # lounge end: two armchairs and a side table
 # ---------------- living
 def glow(x,y0,y1):
     B('led',x-1.2,y0,x-.4,y1,2.452,2.458,0,col=False); area((X(x-.8),(Y(y0)+Y(y1))/2,2.47),(.15,0,1),(0,1,0),(y1-y0)/S,.03,1.)
-fluted('living',661,146,238,[17,17,38,10,10]); fluted('living',760,340,396,[9,38,9])
 with room('living'):
-    glow(663.2,146,238); glow(762,340,396)
     for y in(239.4,281.8): B('bronze',660.6,y-.8,665.4,y+.8,0,2.42,.003)
     B('bronze',737.6,136.6,738.4,281,0,.007,.001,col=False)
-with off(85,0): sofa()
 with off(95,47): bar_shelves()
 with room('living'):
-    # TV wall: marble slab between two lit niches
-    xb=868.6; dp=9.5
-    for a,b in((138,141),(164,168),(226,230),(262,267)): pil(xb,a,b)
-    niche(xb,141,164,[.45,.95,1.45]); niche(xb,230,262,[.45,.98,1.62])
-    B('marble',xb-3,168,xb,226,0,2.45,.002,skip='+x-y+y-z+z'); B('plaster',xb-dp-.5,137.5,xb+.4,267.5,2.39,2.80,.003,skip='+z')
-    B('led',xb-4.2,169,xb-3.6,225,2.39,2.396,0,col=False); area((X(xb-5),Y(197),2.38),(.12,0,-1),(0,1,0),1.2,.05,1.)
-    B('screen',xb-4.6,170.5,xb-3.2,223.5,.92,1.63,.004,col=False); B('p_black',xb-4.2,170.2,xb-3,223.8,.915,1.635,.004,col=False)
-    B('walnut',xb-dp,168.3,xb-3,225.7,.30,.52,.004); B('bronze',xb-dp-.3,168.3,xb-dp+.2,225.7,.40,.412,.001,col=False); B('led',xb-dp+1.5,170,xb-dp+2,224,.293,.298,0,col=False); area((X(xb-6),Y(197),.29),(0,0,-1),(0,1,0),1.2,.05,.5)
-    xo=864.5
-    vase('p_gold',xo,152,1.48,.9,1); vase('p_teal',xo,158,1.48,.8,0); leaves('p_gold',(X(xo),Y(153),1.04),50,.075,.055,31); vase('p_black',xo,152,.48,1.2,2)
-    blobs('p_white',(X(xo),Y(246),1.01),[(0,-.09,.08,.075,1.1),(0,.07,.09,.07,1.3),(0,-.02,.19,.065,1.5),(0,-.07,.27,.055,1.1),(0,.06,.24,.045,1.3)])
-    for i in range(16): a=np.pi*(i+.5)/16; tube('p_white',[(X(xo),Y(246)+.15*np.cos(a),1.70),(X(xo)+.02,Y(246)+.17*np.cos(a),1.68+.2*np.sin(a))],.006,5,col=False)
-    for i,(h,mm) in enumerate(((.2,'p_cream'),(.23,'p_teal'),(.18,'p_red'),(.22,'p_grey'),(.2,'p_navy'))): B(mm,862,236+i*1.4,868,237.2+i*1.4,.48,.48+h,.002,col=False)
-    blobs('p_gold',(X(xo),Y(254),.48),[(0,0,.06,.06,1)]); vase('p_smoke',xo-.5,178,.52,.9,2)
-    # coffee table
-    slab('marble2',rrect(X(806),Y(212),X(830),Y(170),.26,9),.36,.39,.008); slab('umber',rrect(X(811),Y(204),X(825),Y(178),.16,8),0,.36,.004)
-    books(816,184,.39,[('p_cream',.03),('p_orange',.025)],.26,.19,80); lathe('p_pot',[(0,.39),(.09,.39),(.15,.43),(.155,.44),(.1,.41),(0,.405)],28,(X(819),Y(199),0),col=False); blobs('p_gold',(X(819),Y(199),.41),[(0,0,.035,.035,1),(.05,.02,.03,.03,1)])
-    # dining for six under a bronze bar light
-    slab('marble2',rrect(X(800),Y(321),X(867),Y(294),.14,8),.715,.745,.008); slab('umber',rrect(X(806),Y(317),X(862),Y(298),.1,6),.69,.715,.003)
-    for x in(814,853): slab('umber',rrect(X(x-4),Y(315),X(x+4),Y(300),.09,7),0,.69,.004)
-    for x in(813,833.5,854): stool(x,286.5,0,h=.46); stool(x,328.5,180,h=.46)
-    for x in(813,833.5,854):
-        for y in(299,316): lathe('p_pot',[(0,.747),(.1,.747),(.135,.757),(.137,.761),(.1,.753),(0,.752)],28,(X(x),Y(y),0),col=False); lathe('p_navy',[(0,.758),(.06,.758),(.098,.768),(.1,.771),(.06,.763),(0,.762)],28,(X(x),Y(y),0),col=False)
-    lathe('p_pot',[(0,.746),(.05,.746),(.1,.80),(.105,.85),(.075,.905),(.06,.91),(.055,.9)],28,(X(843.5),Y(307.5),0),col=False); leaves('leafo',(X(843.5),Y(307.5),1.0),110,.14,.065,21,.8); leaves('p_yel',(X(843.5),Y(307.5),1.01),24,.14,.045,22,.8)
+    # TV wall after the C2P display wall: white built-in, rounded bronze outlines, glossy shelves
+    B('wbuilt',862.5,145,869,257,0,.55,.004); B('wgloss',861.7,145,869,257,.55,.58,.004); B('dark',862,146,862.6,256,0,.05,0)
+    for y in(173,201,229): B('dark',862.3,y-.12,862.6,y+.12,.06,.54,0,col=False)
+    B('wbuilt',866.5,145,869,257,.58,2.8,.002,skip='-z+z')
+    for yc,w,z0,z1 in ((201,1.62,.82,2.25),(155,.46,.82,2.3),(247,.46,.82,2.3)):
+        rframe(865.8,yc,w,z0,z1,.22 if w>1 else .2); area((X(866),Y(yc),(z0+z1)/2),(-1,0,0),(0,1,0),w*.8,(z1-z0)*.8,.55,(1,.84,.66))
+    B('screen',865.2,171,866.4,231,1.0,1.8,.004,col=False); B('p_black',865.6,170.6,866.5,231.4,.995,1.805,.004,col=False)
+    for z in(1.25,1.75):
+        for y0_,y1_ in((151,159),(243,251)): B('wgloss',860.5,y0_,866.5,y1_,z,z+.03,.004,col=False)
+    vase('p_cream',863.5,155,1.28,.9,0); vase('p_smoke',863.5,155,1.78,.9,2); blobs('p_shell',(X(863.5),Y(247),1.28),[(0,0,.05,.05,1),(0,.06,.04,.04,1)]); vase('p_amber',863.5,247,1.78,.6,1)
+    vase('p_brown',864,184,.58,.8,1); books(864,218,.58,[('p_cream',.03),('p_grey',.03)],.18,.13,90)
+    # long boucle banquette sofa from C2P, turned to face the TV wall
+    s0,s1=152,242
+    blob('boucle',(X(752.2),Y(s1),.16),(X(771.6),Y(s0),.43),.05,n=14,puff=.012); blob('boucle',(X(752),Y(s1),.40),(X(757.1),Y(s0),.84),.06,n=14)
+    for k in range(5): a=s0+7+k*(s1-s0-14)/5; blob('boucle',(X(756.6),Y(a+(s1-s0-14)/5)+.005,.40),(X(771.2),Y(a)-.005,.50),.05,n=8,puff=.012,wr=.002)
+    for a in(s0,s1-7): blob('boucle',(X(752.2),Y(a+7),.16),(X(771.6),Y(a),.70),.05,n=8)
+    for x in(754.6,769.6):
+        for y in(s0+2,s1-2): cyl('p_black',X(x),Y(y),0,.16,.01,8)
+    for y,m,w,rz in((167,'cush_geo',.44,82),(175,'panelc',.48,96),(219,'ochre',.40,88),(227,'panelc',.46,92),(197,'cush_leaf',.42,90)): cush(m,X(761.6),Y(y),.5+w*.45,w,w,.15,rz,-16,col=False)
+    # round marble coffee table from C2P
+    lathe('p_black',[(0,0),(.2,0),(.22,.02),(.17,.36),(0,.36)],32,(X(808),Y(197),0)); lathe('marbleW',[(0,.36),(.40,.36),(.42,.375),(.42,.40),(.40,.415),(0,.415)],48,(X(808),Y(197),0),crease=60)
+    lathe('wicker',[(0,.416),(.14,.416),(.16,.45),(.15,.455),(0,.43)],24,(X(804),Y(199),0),col=False); vase('p_black',814,192,.416,.7,2)
+    # dining for six: C2P glass top on twin marble pedestals with white chairs, under the bronze bar light
+    slab('glass',rrect(X(801),Y(321),X(866),Y(294),.14,9),.73,.75,.006,col=False)
+    for x in(817,850): lathe('marbleW',[(0,0),(.22,0),(.23,.03),(.12,.07),(.09,.70),(.14,.725),(0,.725)],32,(X(x),Y(307.5),0))
+    for x in(813,833.5,854): chair(x,286,180); chair(x,329,0)
+    lathe('p_wood',[(0,.751),(.14,.752),(.2,.79),(.205,.81),(.19,.81),(0,.78)],30,(X(833.5),Y(307.5),0),col=False); blobs('p_red',(X(833.5),Y(307.5),.79),[(.05,0,.04,.04,1),(-.04,.03,.04,.04,1),(0,-.05,.04,.04,1)])
+    vase('glass',853,304,.751,.8,1); leaves('leaf',(X(853),Y(304),1.0),26,.09,.06,6,.6)
     B('bronze',808,306.6,859,308.4,1.80,1.835,.004,col=False); B('led',809,306.9,858,308.1,1.793,1.7995,0,col=False); area((X(833.5),Y(307.5),1.785),(0,0,-1),(1,0,0),1.15,.04,2.2)
     for x in(814,853): tube('bronze',[(X(x),Y(307.5),1.83),(X(x),Y(307.5),H)],.004,6,col=False)
-    # flexi space: open study behind the sofa
-    B('paleoak',664.4,162,690,224,.725,.755,.004); B('umber',666,164,688,222,.64,.725,.003)
-    for y in(165,221): tube('bronze',[(X(687.5),Y(y),0),(X(687.5),Y(y),.66)],.011); tube('bronze',[(X(667.5),Y(y),0),(X(667.5),Y(y),.66)],.011)
-    stool(700,192,-90,h=.46); table_lamp(672,216,.755,1); books(676,172,.755,[('p_teal',.03),('p_cream',.025),('p_red',.02)],.24,.17,90); frame('p_black','art1',668.5,183,.755,.22,.28,90,8); vase('p_white',671,200,.755,.8,0)
-    for z,a,b in((1.34,172,212),(1.70,172,212)): B('paleoak',663.4,a,672.5,b,z,z+.026,.003); B('led',663.6,a+1,664.1,b-1,z-.006,z-.001,0,col=False); area((X(669),Y(192),z-.01),(.1,0,-1),(0,1,0),.8,.03,.35)
-    for i,(h,mm) in enumerate(((.22,'p_cream'),(.24,'p_navy'),(.2,'p_orange'),(.23,'p_grey'),(.21,'p_teal'),(.24,'p_brown'))): B(mm,665,176+i*1.5,671,177.3+i*1.5,1.366,1.366+h,.002,col=False)
-    vase('p_amber',668,196,1.366,.9,0); vase('p_green',668,203,1.366,.8,0); vase('p_black',668,178,1.726,1.,1); blobs('p_white',(X(668),Y(192),1.726),[(0,0,.07,.07,1),(0,.05,.16,.045,1)]); books(668,204,1.726,[('p_yel',.03),('p_grey',.03)],.2,.14,90)
+    # flexi space: C2P display wall with rounded bronze outlines over a slim writing desk, grey chair
+    for y0_,y1_ in((140,160),(216,236)): B('wbuilt',661,y0_,667.5,y1_,0,.55,.004); B('wgloss',661,y0_,668.3,y1_,.55,.58,.004); B('dark',667,y0_+1,667.6,y1_-1,0,.05,0)
+    B('wbuilt',661,140,663.5,236,.58,2.8,.002,skip='-z+z'); B('wbuilt',661,160,663.5,216,0,.58,.002)
+    for yc,w,z0,z1 in ((188,1.0,.95,2.4),(150,.42,.82,2.3),(226,.42,.82,2.3)):
+        rframe(664.2,yc,w,z0,z1,.2); area((X(664),Y(yc),(z0+z1)/2),(1,0,0),(0,1,0),w*.8,(z1-z0)*.8,.5,(1,.84,.66))
+    for z,y0_,y1_ in ((1.30,172,204),(1.70,172,204),(2.05,172,204),(1.25,146,154),(1.75,146,154),(1.25,222,230),(1.75,222,230)): B('wgloss',663.5,y0_,669.5,y1_,z,z+.03,.004,col=False)
+    vase('p_cream',666.5,180,1.33,.9,0); books(666.5,196,1.33,[('p_teal',.03),('p_cream',.025),('p_red',.02)],.18,.13,90); vase('p_green',666.5,188,1.73,.7,0); frame('p_white','art2',665.5,198,1.73,.2,.26,90,10)
+    blobs('p_shell',(X(666.5),Y(184),2.08),[(0,0,.05,.05,1),(0,.06,.04,.04,1)]); vase('p_smoke',666.5,150,1.28,.9,2); vase('p_brown',666.5,226,1.28,.8,1); vase('p_amber',666.5,150,1.78,.6,1); lathe('p_wood',[(0,1.78),(.07,1.78),(.1,1.82),(.095,1.83),(0,1.81)],22,(X(666.5),Y(226),0),col=False)
+    slab('wgloss',rrect(X(663.5),Y(206),X(674),Y(170),.05,4),.74,.765,.004)
+    for x,y in((665,172),(672.5,172),(665,204),(672.5,204)): cyl('bronzeO',X(x),Y(y),0,.74,.009,8)
+    with xf(T(X(683),Y(188))@Rz(-90)):
+        slab('greyup',rrect(-.22,-.2,.22,.22,.08,5),.44,.50,.02)
+        with xf(T(0,.2,.5)@Rx(-12)): box('greyup',-.22,-.03,0,.22,.03,.38,.025,k=3)
+        for a,b in((-.18,-.16),(.18,-.16),(.18,.17),(-.18,.17)): tube('bronzeO',[(a,b,.44),(a*1.1,b*1.1,0)],.009,8)
+    table_lamp(667,200,.765,1); books(669,176,.765,[('p_cream',.03),('p_navy',.02)],.24,.17,90)
+    # smoked mirror over a white panelled base on the dining wall, behind the bar shelves
+    B('mirt2',760,341,760.6,396,.88,2.4,0,skip='-x-y+y-z+z'); B('bronzeO',760,340.4,761.2,341.2,.86,2.42,.001,col=False); B('bronzeO',760,395.8,761.2,396.6,.86,2.42,.001,col=False)
+    for i in range(3): a=341+i*55/3; B('wbuilt',760,a+.15,762.4,a+55/3-.15,0,.88,.004)
     def plant(x,y,h,seed,n=15):
         lathe('p_pot',[(0,0),(.13,0),(.17,.05),(.18,.34),(.165,.34),(.16,.3),(0,.3)],28,(X(x),Y(y),0)); r=np.random.default_rng(seed); b=np.array([X(x),Y(y),.3]); tube('p_wood',spline([b,b+[.03,.02,h*.35],b+[-.02,.04,h*.7]]),.014,col=False)
         for j in range(n):
@@ -182,7 +216,74 @@ with room('wc'):
     with xf(T(X(717),Y(460.5),1.72)@Rx(60)): cyl('chrome',0,0,0,.03,.05,18,col=False)
     spot(733,474,HC,1.5)
 with off(1,21): hs()
-bed2(); bed3(); bed4(BD); master(MD); mbath(); bath2()
+bed4(BD); mbath(); bath2()
+# ---------------- bedrooms from the C2P showflat model: master as in C2P, bedrooms 2 and 3 mirrored left to right
+with off(-23,2):
+    with room('master'):
+        for i in range(6): a=121+i*16.5; B('panel',351,a+.12,353.4,a+16.4,0,2.7,.003,skip='-z+z')
+        area((X(355),Y(170),2.68),(.3,0,-1),(0,1,0),2.2,.05,.8)
+        for ya,yb in((134,169.5),(170.5,205)):
+            with xf(T(X(353.4),Y((ya+yb)/2))):
+                w=(yb-ya)/S; R=.16; P=[(0,-w/2,.36),(0,w/2,.36)]+[(0,w/2-R+R*np.cos(a),1.36-R+R*np.sin(a)) for a in np.linspace(0,np.pi/2,6)]+[(0,-w/2+R-R*np.cos(a),1.36-R+R*np.sin(a)) for a in np.linspace(np.pi/2,0,6)]
+                box('quilt',0,-w/2,.36,.06,w/2,1.36-R,.02,k=3,fit='+x'); box('quilt',0,-w/2+R,1.36-R,.06,w/2-R,1.36,.02,k=3)
+                for sy in(-1,1): 
+                    with xf(T(0,sy*(w/2-R),1.36-R)): lathe('quilt',[(0,0),(R*.99,0)][::-1]+[(0,0)],12,crease=60,col=False) if 0 else cyl('quilt',.03,0,-.0,.0,R,16,col=False) if 0 else None
+        B('led',353.5,133,354,206,1.37,1.375,0,col=False); area((X(355),Y(170),1.38),(.2,0,1),(0,1,0),1.6,.04,.7)
+        bedset(357,133,440,205,h=.52,head=1,base='umber'); pillows([('pil',363,150,.74,.66,.44,.18,90,-22),('pil',363,188,.74,.66,.44,.18,90,-22),('pil',369,152,.72,.62,.42,.17,92,-28),('pil',369,186,.72,.62,.42,.17,88,-28),('cush_geo',375,170,.72,.48,.42,.15,90,-30)])
+        blob('knit',(X(418),Y(206),.26),(X(441),Y(132),.585),.05,n=20,puff=.016,wr=.004)
+        for y in(126,212): 
+            slab('marbleW',rrect(X(354),Y(y+5.5),X(372),Y(y-5.5),.03,3),.48,.53,.004); B('wgloss',354,y-4.5,370,y+4.5,.40,.48,.003)
+            lampk=None; lathe('brass',[(0,.531),(.05,.531),(.02,.56),(.015,.75),(0,.76)],16,(X(361),Y(y),0),col=False); lathe('lamp',[(.09,.70),(.05,.80)],20,(X(361),Y(y),0),col=False); LIGHTS.append(dict(t='pt',p=(X(361),Y(y),.75),w=.4,c=(1,.75,.5)))
+        # two arched mirrors on the east wall, one larger than the other
+        def arch(yc,w,z0,zt):
+            R=w/2; q=[(Y(yc)-R,z0)]+[(Y(yc)-R*np.cos(a),zt-R+R*np.sin(a)) for a in np.linspace(0,np.pi,24)]+[(Y(yc)+R,z0)]
+            P=np.array([[(X(462.7),Y(yc),z0+.0),(X(462.7),a,b)] for a,b in q]); patch(P,'mirror',np.tile([-1.,0,0],(len(q),2,1)),lm=np.zeros((len(q),2,2)),col=False)
+            tube('bronzeO',[(X(462.6),a,b) for a,b in q]+[q and (X(462.6),q[0][0],q[0][1])],.008,6,col=False)
+        arch(160,1.05,.72,2.12); arch(186,.72,.60,1.55)
+        # dressing table at the window, yellow stool, wardrobe
+        B('wgloss',446,122,462.6,147,.73,.76,.004); B('wbuilt',447,122.5,462.6,146.5,.60,.73,.003)
+        for y in(123,146): B('wbuilt',447,y-.6,448.4,y+.6,0,.73,.002)
+        with xf(T(X(456),Y(135),.76)@Rz(-90)): pass
+        slab('ochre',rrect(X(437),Y(140),X(447),Y(129),.04,4),.40,.47,.02)
+        for x,y in((438,130),(446,130),(438,139),(446,139)): cyl('p_white',X(x),Y(y),0,.40,.012,8)
+        bottle(458,126,.76,'p_amber',.6,'p_gold'); vase('p_cream',458,142,.76,.6,1); blobs('p_gold',(X(456),Y(133),.76),[(0,0,.04,.04,1)])
+        ward(351,253,413,279,n=3); ac('master',418,272.5,456,279,2.28,'-y')
+        for x,y in((370,170),(415,150),(415,195),(400,240),(440,250)): spot(x,y,2.7,.85)
+with xf(T(488/S,0)@FX):  # C2P bedroom 2 (leaf and giraffe mural) mirrored into bedroom 3
+    with off(0,15):
+        with room('bed3'):
+            box('mural',X(470.9),Y(219.5),0,X(471.3),Y(91.5),2.7,0,skip='-x-y+y-z+z',fit='+x',uvf=lambda u,v:np.stack([1-u,1-v],-1)); 
+            B('greyup',471.2,104,474.4,168,.28,1.0,.02); bedset(474,104,555,168,h=.48,head=1,base='dark')
+            pillows([('pil',480,121,.70,.62,.42,.17,90,-22),('pil',480,151,.70,.62,.42,.17,90,-22),('cush_leaf',487,136,.68,.42,.38,.15,90,-30)])
+            blob('greyup',(X(536),Y(169),.22),(X(556),Y(103),.53),.05,n=12,puff=.01)
+            B('oakl',557,110,567,162,0,.42,.004)
+            with xf(T(X(562),Y(150),.42)@Rz(90)):
+                for a in(-.14,.14):
+                    for b in(-.10,.10): box('paleoak',a-.012,b-.012,0,a+.012,b+.012,.20,.002,col=False)
+                for s_ in(-1,1):
+                    with xf(T(0,0,.33)@Rx(s_*42)): box('paleoak',-.16,min(0,s_*.17),-.01,.16,max(0,s_*.17),0,.002,col=False)
+                blobs('p_brown',(0,0,.0),[(0,0,.06,.05,1),(.06,0,.09,.035,1)])
+            ball(562,124,.42,.09,'p_teal'); blobs('p_yel',(X(560),Y(134),.42),[(0,0,.06,.06,1),(0,0,.14,.04,1)])
+            slab('rug_bed2' if 0 else 'greyup',rrect(X(500),Y(195),X(556),Y(172),.06,4),.003,.012,.003,under=False,col=False)
+            ward(471,195,528,220,n=2)
+            for a,b in((471.6,499),(500,527.4)): B('mirror',a,194.2,b,194.6,.06,2.36,0,skip='-y-x+x-z+z',col=False)
+            ac('bed3',533,213,568,220,2.28,'-y')
+            for x,y in((500,140),(545,140),(520,200)): spot(x,y,2.7,.85)
+with xf(T(492/S,0)@FX):  # C2P bedroom 3 (panelled bed wall) mirrored into bedroom 2
+    with off(0,15):
+        with room('bed2'):
+            for i in range(5): a=93+i*26; B('panelc',681,a+.12,684,a+25.9,0,2.7,.003,skip='-z+z')
+            B('panelc',679.5,93,684,221,1.22,1.27,.003); B('led',679.4,94,680,220,1.215,1.22,0,col=False); area((X(679),Y(157),1.21),(-.3,0,-1),(0,1,0),2.8,.04,.9)
+            bedset(602,106,679.5,166,h=.5,head=-1,base='umber'); pillows([('pil',672,121,.72,.62,.42,.17,-90,-22),('pil',672,151,.72,.62,.42,.17,-90,-22),('greyup',665,128,.70,.46,.42,.15,-86,-30),('greyup',665,145,.70,.46,.42,.15,-94,-30)])
+            blob('throw' if 0 else 'panel',(X(600),Y(167),.3),(X(618),Y(105),.535),.05,n=14,puff=.012)
+            for y in(99,173): slab('marbleW',rrect(X(667),Y(y+5),X(679.5),Y(y-5),.04,3),.46,.52,.004); B('wgloss',668,y-4,679.5,y+4,.38,.46,.003); bottle(674,y,.52,'p_smoke',.5,'p_black',None)
+            B('wbuilt',582,174,589,200,0,2.4,.003); 
+            for z in(.5,.95,1.4,1.85): B('wgloss',582,174.4,589.4,199.6,z,z+.03,.003,col=False); area((X(584),Y(187),z+.2),(1,0,0),(0,1,0),.55,.35,.35,(1,.86,.7))
+            vase('p_red',586,187,.98,.9,2); blobs('p_white',(X(586),Y(187),1.43),[(0,0,.05,.05,1),(0,.05,.05,.05,1),(0,-.05,.05,.05,1),(0,0,.1,.05,1)]); books(586,187,1.88,[('p_cream',.03),('p_grey',.03)],.16,.12,90)
+            ward(631,195,684,220,n=2); B('mirror',658,194.2,683.4,194.6,.06,2.36,0,skip='-y-x+x-z+z',col=False)
+            slab('greyup',rrect(X(605),Y(192),X(640),Y(172),.06,4),.003,.012,.003,under=False,col=False)
+            ac('bed2',587,213,622,220,2.28,'-y')
+            for x,y in((615,140),(655,140),(640,200)): spot(x,y,2.7,.85)
 # ---------------- daylight portals
 D=(.78,.9,1.0)
 for x0,x1,y,s,z0,z1 in ((330,438,127,-1,.05,2.45),(450,547,112,-1,.05,2.45),(559,655,113,-1,.05,2.45),(450,547,391+BD,1,.92,2.45)):
