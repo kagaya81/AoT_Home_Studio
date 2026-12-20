@@ -2,7 +2,7 @@
 import sys,json,cv2,os
 import pack as pk; pk.pack(float(os.environ.get('DENS',100)),4096)
 from bl import *
-v,t=sign() if UNIT not in('c4s','c2p','d2f') else (np.zeros((3,3)),np.array([[0,1,2]]))  # the neon words belong to D1 and D3F
+v,t=sign() if UNIT not in('c4s','c2p','d2f','c1') else (np.zeros((3,3)),np.array([[0,1,2]]))  # the neon words belong to D1 and D3F
 v0=v[t].reshape(-1,3); nn=np.repeat(nrm(np.cross(v[t][:,1]-v[t][:,0],v[t][:,2]-v[t][:,0])),3,0)
 groups={}
 for p in PATCH: groups.setdefault((p['room'],p['mat']),[]).append(p)
@@ -26,7 +26,7 @@ for (r,m),ps in sorted(groups.items()):
             if (g*nv[f[:,0]]).sum()<0: f=f[:,::-1]
             f=f[ar>1e-10]; V.append(Q);N.append(nv);U.append(p['uv'].reshape(-1,2));L.append(p['auv'].reshape(-1,2) if 'auv' in p else np.zeros((len(Q),2)));I.append(f+o);o+=len(Q)
         emit(r,m,np.vstack(V),np.vstack(N),np.vstack(U),np.vstack(L),np.vstack(I).ravel())
-if UNIT not in('c4s','c2p','d2f'): emit('bed2','sign',v0,nn,np.zeros((len(v0),2)),np.zeros((len(v0),2)),np.arange(len(v0)))
+if UNIT not in('c4s','c2p','d2f','c1'): emit('bed2','sign',v0,nn,np.zeros((len(v0),2)),np.zeros((len(v0),2)),np.arange(len(v0)))
 import base64 as b64
 json.dump(dict(encoding='base64',bytes=len(out),data=b64.b64encode(bytes(out)).decode()),open(OUT+'geometry.json','w'))
 # nav grid 5cm

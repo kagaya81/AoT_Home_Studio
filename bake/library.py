@@ -72,3 +72,31 @@ def tall_unit(x0,y0,x1,y1,face='-x',niche=(1.0,1.55),fridge=None,m='greigeL'):
         for i,y in enumerate(yy):
             if i<2: lathe('glass',[(0,n0),(.03,n0),(.006,n0+.01),(.005,n0+.12),(.035,n0+.16),(.036,n0+.24),(0,n0+.24)],16,(X(cx),Y(y),0),col=False)
             else: lathe('glass',[(0,n0),(.04,n0),(.045,n0+.1),(.04,n0+.11),(0,n0+.11)],16,(X(cx),Y(y),0),col=False)
+
+# Dining set after the Rivelle E1 showflat: green marble table on walnut sled legs, cognac leather chairs,
+# and a row of opal globe pendants.
+mat('marbleG','marble',col='#6f9a82',rough=.22,tile=1.); mat('cognac',col='#8f532c',rough=.42)
+
+def dining_table(x0,y0,x1,y1,top='marbleG',legs='walnut',h=.75):
+    """marble top with a slim edge, on two walnut sled legs set in from the ends (legs run along y)"""
+    slab(top,rrect(X(x0),Y(y1),X(x1),Y(y0),.05,6),h-.035,h,.006)
+    slab(legs,rrect(X(x0+2),Y(y1-2),X(x1-2),Y(y0+2),.04,4),h-.06,h-.035,.003)
+    for x in(x0+9,x1-9):
+        B(legs,x-1.3,y0+5,x+1.3,y1-5,.02,h-.06,.004); B(legs,x-1.6,y0+4,x+1.6,y1-4,0,.03,.004)
+
+def leather_chair(x,y,rz,m='cognac',legs='walnut'):
+    """dining chair with a padded cognac leather seat and a curved low back on tapered walnut legs; faces local +y"""
+    with xf(T(X(x),Y(y))@Rz(rz)):
+        blob(m,(-.22,-.20,.42),(.22,.22,.50),.035,n=8)
+        P=[(.24*np.sin(a),-.13-.10*np.cos(a)) for a in np.linspace(-1.15,1.15,13)]
+        for z0,z1 in((.66,.84),):
+            for (a,b),(c_,d) in zip(P[:-1],P[1:]): box(m,min(a,c_),min(b,d)-.018,z0,max(a,c_),max(b,d)+.018,z1,.012,col=False)
+        for a,b in((-.18,-.15),(.18,-.15),(.18,.17),(-.18,.17)): tube(legs,[(a,b,.42),(a*1.08,b*1.08,0)],.013,8)
+        for s in(-1,1): tube(legs,[(s*.2,-.15,.48),(s*.21,-.17,.70)],.011,8,col=False)
+
+def globe_pendants(xs,y,z=1.75,r=.11,ceiling=2.8,w=.35):
+    """opal glass globes on black cords, each with a warm point light"""
+    for x in xs:
+        tube('p_black',[(X(x),Y(y),z+r),(X(x),Y(y),ceiling)],.004,6,col=False); cyl('blackm',X(x),Y(y),ceiling-.02,ceiling,.05,16,col=False)
+        lathe('lamp',[(r*np.sin(a),z+r-r*np.cos(a)) for a in np.linspace(0,np.pi,14)],24,(X(x),Y(y),0),col=False)
+        LIGHTS.append(dict(t='pt',p=(X(x),Y(y),z),w=w,c=(1,.82,.6)))
