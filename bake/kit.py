@@ -111,6 +111,22 @@ def window(r,x0,x1,y,z0,z1,mull,tr=.85,s=1,fm='winf'):
         for x in [x0]+mull+[x1]: w=2.0 if x in mull else 1.4; B(fm,x-w/2,y-1.2,x+w/2,y+1.2,z0,z1,.003)
         for z in [z0,z1]+([tr] if tr else []): B(fm,x0,y-1.,x1,y+1.,z-.028,z+.028,.003)
         B('glass',x0,y-.1,x1,y+.1,z0,z1,0,skip='-x+x-z+z'+('+y' if s>0 else '-y'),col=False)
+@fixed
+def slider(x0,x1,y0,y1,n):
+    """Balcony sliding door between the inner faces of the outer posts (x0..x1) in a frame y0..y1 deep (plan px).
+    n=3: one fixed panel and two sliding panels on three tracks, the last parked over the middle one, so the
+    right third is open. n=6: two such sets parting at the centre, so the middle third is open."""
+    sw,ov,th=.05*S,.05*S,.035*S/2; tr=[y0+(y1-y0)*(i+1)/4 for i in range(3)]
+    def panel(a,b,t):
+        yc=tr[t]
+        for x in(a,b-sw): B('winf',x,yc-th,x+sw,yc+th,.015,2.33,.002)
+        B('winf',a+sw,yc-th,b-sw,yc+th,.015,.1,.002); B('winf',a+sw,yc-th,b-sw,yc+th,2.27,2.33,.002)
+        B('glass',a+sw,yc-.15,b-sw,yc+.15,.1,2.27,0,skip='-x+x-z+z',col=False)
+    def three(a,b,flip):
+        w=(b-a+2*ov)/3; st=.22*S; L=[(a,a+w,0),(a+w-ov,a+2*w-ov,1),(a+w-ov+st,a+2*w-ov+st,2)] # parked panel stands a little proud so all three read
+        for p,q,t in L: panel(*((a+b-q,a+b-p) if flip else (p,q)),t)
+    if n==6: m=(x0+x1)/2; three(x0,m,False); three(m,x1,True)
+    else: three(x0,x1,False)
 @loosef
 def pel(r,x0,x1,ya,yb): # curtain pelmet
     with room(r): B('ceil',x0,ya,x1,yb,2.5,2.7,.002,skip='+z-x+x',col=False)

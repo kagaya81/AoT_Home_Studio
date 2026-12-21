@@ -100,7 +100,7 @@ with room('kitchen'):
     B('glass',622.4,400,622.8,440,.95,2.2,0,skip='-y+y-z+z+x',col=False)
 with room('balcony'):
     for x in(392.8,597.2): B('winf',x-1,127.6,x+1,133.4,0,2.42,.003)
-    B('winf',392,127.6,598,133.4,2.34,2.42,.003); B('winf',493.5,128.5,496.5,132.6,0,2.35,.003); B('blackm',392,127.8,598,133.2,0,.012,.002,col=False)
+    B('winf',392,127.6,598,133.4,2.34,2.42,.003); B('blackm',392,127.8,598,133.2,0,.012,.002,col=False); slider(393.8,596.2,127.6,133.4,6)
     B('glass',392,38.4,623,38.7,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('blackm',392,37.7,623,39.3,1.0,1.045,.004); B('white',392,36.5,623,41,0,.09,.003)
 # ---------------- balcony: D1 planter and bench at the west end, D3F armchairs at the east end
 with off(-269,-15): balcony_set()

@@ -96,7 +96,7 @@ with off(-40,80): wc_window()
 # ---------------- balcony: D3F armchairs looking out, marble side table, plants
 with room('balcony'):
     for x in(668.8,785.2): B('winf',x-1,118.6,x+1,123.6,0,2.42,.003)
-    B('winf',668,118.6,786,123.6,2.34,2.42,.003); B('winf',725.5,119.5,728.5,122.6,0,2.35,.003); B('blackm',668,118.8,786,123.4,0,.012,.002,col=False)
+    B('winf',668,118.6,786,123.6,2.34,2.42,.003); B('blackm',668,118.8,786,123.4,0,.012,.002,col=False); slider(669.8,784.2,118.6,123.6,3)
     B('glass',668,29.4,786,29.7,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('blackm',668,28.7,786,30.3,1.0,1.045,.004); B('white',668,27.5,786,32,0,.09,.003)
     loose_begin()
     def lounge(x,y,rz,m='boucle'):
