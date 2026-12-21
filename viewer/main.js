@@ -20,12 +20,12 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 
 async function main(uid) {
   const U = UNITS[uid], T1 = performance.now(); total = Object.entries(SIZES).reduce((a, [k, v]) => a + (k.startsWith(uid + '/') || k === 'outdoor.webp' || TEX[uid].includes(k) ? v : 0), 0);
-  $('#load h1').textContent = U.name; $('#load p').textContent = `${U.beds}, ${U.area}, built to the floor plan and lit by ray tracing.`; $('#unit').textContent = U.name; $('#size').textContent = `, ${U.area.split(' /')[0]}. Running on `; document.title = `${U.name} walkthrough`; $('#load').hidden = false;
+  $('#load h1').textContent = U.name; $('#load p').textContent = `${U.beds}, ${U.area}, built to the floor plan and lit by ray tracing.`; $('#unit').textContent = U.name; $('#size').textContent = `, ${U.area.split(' /')[0]}`; document.title = `${U.name} walkthrough`; $('#load').hidden = false;
   // ---------- renderer: WebGPU, with automatic WebGL 2 fallback
   const renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'high-performance', forceWebGL: Q.has('webgl') });
   await renderer.init();
   const gpu = !!renderer.backend.isWebGPUBackend; window.__backend = gpu ? 'WebGPU' : 'WebGL 2';
-  $('#api').textContent = window.__backend;
+  $('#api').textContent = window.__backend; $('#where').title = `Drawn with ${window.__backend}`;
   renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = +(Q.get('ex') || 1.36);
   $('#view').append(renderer.domElement); renderer.domElement.id = 'gl';
   const aniso = Math.min(8, renderer.getMaxAnisotropy());
@@ -158,7 +158,7 @@ async function main(uid) {
 
   // ---------- dollhouse
   const doll = { th: .5, ph: .62, r: U.far }; let fov = 66;
-  function setMode(m) { S.mode = m; $('#doll').setAttribute('aria-pressed', m === 'doll'); document.body.classList.toggle('doll', m === 'doll'); sky.visible = m !== 'doll'; scene.background.set(m === 'doll' ? 0x2a2522 : 0xdfe8ee); ring.visible = false; S.path = null; for (const q of meshes) if (q.userData.def.sheer) q.visible = m !== 'doll'; size(); S.dirty = 3; }
+  function setMode(m) { S.mode = m; $('#doll').setAttribute('aria-pressed', m === 'doll'); document.body.classList.toggle('doll', m === 'doll'); sky.visible = m !== 'doll'; scene.background.set(m === 'doll' ? 0x1f2326 : 0xdfe8ee); ring.visible = false; S.path = null; for (const q of meshes) if (q.userData.def.sheer) q.visible = m !== 'doll'; size(); S.dirty = 3; }
   $('#doll').onclick = () => setMode(S.mode === 'doll' ? 'walk' : 'doll');
   $('#full').onclick = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch?.(() => { $('#full').hidden = true; }); };
 
@@ -193,7 +193,7 @@ async function main(uid) {
   }
   function place() {
     if (S.mode === 'doll') { const c = new V3(...U.centre), w = innerWidth < innerHeight ? 2.2 : 1; cam.position.set(c.x + Math.sin(doll.th) * Math.sin(doll.ph) * doll.r * w, c.y + Math.cos(doll.ph) * doll.r * w, c.z + Math.cos(doll.th) * Math.sin(doll.ph) * doll.r * w); cam.up.set(0, 1, 0); cam.lookAt(c); }
-    else { cam.position.set(S.x, EYE, S.z); cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); const n = inR(S.x, S.z); if (n !== cur || !place.did) { cur = n; place.did = true; $('#room').textContent = RN[n]; for (const p of pl.querySelectorAll('path[data-r]')) p.classList.toggle('on', p.dataset.r === n); } }
+    else { cam.position.set(S.x, EYE, S.z); cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); const n = inR(S.x, S.z); if (n !== cur || !place.did) { cur = n; place.did = true; $('#room').textContent = RN[n]; for (const p of pl.querySelectorAll('path[data-r]')) p.classList.toggle('on', p.dataset.r === n); for (const b of nav_.children) { const on = b.dataset.go === n; b.setAttribute('aria-current', on); if (on) b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); } } }
     cam.updateMatrixWorld(); me.setAttribute('transform', `translate(${S.x * PPM + 320} ${U.oy + S.z * PPM}) rotate(${-S.yaw * 180 / Math.PI})`);
   }
   function frame() { place(); pickMirrors(); post.render(); }
@@ -207,7 +207,7 @@ async function main(uid) {
   addEventListener('popstate', () => { if (!parse()[0]) location.reload(); });
   const look = (px, pz, x, z, y) => { const c = nearest(px, pz, .5); if (c < 0) return; const p = centre(c); S.x = p.x; S.z = p.z; S.yaw = aim(p.x, p.z, x, z); S.pitch = -Math.atan2(EYE - y, Math.hypot(x - p.x, z - p.z)); S.path = null; setMode('walk'); };
   const studio = meta.studio ? initStudio({ uid, U, meta, scene, probeT, RN, el, S, cam, nav, open, PX, size, look, paint, paintBase: PAINT, floor: floorTone, room: () => cur, dirty: () => { S.dirty = 3; } }) : null; $('#design').hidden = !studio;
-  if (Q.has('design') && studio) studio.setDesign(true);
+  if ((Q.has('design') || wantDesign) && studio) studio.setDesign(true);
   window.__t = { studio, RT: THREE.RenderTarget, S, go, frame, doll, setMode, cam, renderer, mirrors, pickMirrors, size, post, scene, meshes, route, nearest, cell, ok };
   if (Q.has('still')) { frame(); } else { frame(); renderer.setAnimationLoop(loop); }
   ui.bar.style.width = '100%'; $('#load').classList.add('done'); setTimeout(() => { $('#load').hidden = true; }, 700); document.body.classList.add('ready'); window.__ready = performance.now() - T1;
@@ -216,6 +216,8 @@ async function main(uid) {
 // ---------- start: pick a unit, or open the one named in the address (#d3f, #d3f-kitchen)
 function parse() { const h = location.hash.slice(1).toLowerCase(), i = h.indexOf('-'), u = i < 0 ? h : h.slice(0, i); return u in UNITS ? [u, i < 0 ? '' : h.slice(i + 1)] : [null, '']; }
 function open(id) { $('#pick').hidden = true; main(id).catch(fail); }
-for (const b of document.querySelectorAll('[data-unit]')) b.onclick = () => { try { history.pushState(null, '', '#' + b.dataset.unit); } catch { } open(b.dataset.unit); };
+let wantDesign = false;
+for (const b of document.querySelectorAll('[data-unit]')) b.onclick = () => { wantDesign = !!b.dataset.design; try { history.pushState(null, '', '#' + b.dataset.unit); } catch { } open(b.dataset.unit); };
+$('#beds').onclick = e => { const v = e.target.closest('[data-b]')?.dataset.b; if (v == null) return; for (const b of $('#beds').children) b.setAttribute('aria-pressed', b.dataset.b === v); for (const c of document.querySelectorAll('.u')) c.hidden = !!v && c.dataset.beds !== v; };
 { const [u] = parse(); if (u) open(u); else { $('#pick').hidden = false; addEventListener('hashchange', function f() { const [v] = parse(); if (v && !$('#pick').hidden) { removeEventListener('hashchange', f); open(v); } }); } }
 window.__picked = true;

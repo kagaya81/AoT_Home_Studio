@@ -262,7 +262,7 @@ export function initStudio(ctx) {
     for (const i of st.items) { const r = roomAt(i.x, i.z) || 'living', k = JSON.stringify([i.model && CATI[i.model] ? i.model : i.shape, i.w, i.d, i.h, i.color, i.lift, r]); keep.add(i.id); let b = built.get(i.id); if (!b || b.k !== k) { if (b) group.remove(b.g); b = { k, g: build(i, r) }; built.set(i.id, b); group.add(b.g); } b.g.position.set(i.x, i.lift || 0, i.z); b.g.rotation.y = -rad(i.rot); }
     for (const [id, b] of built) if (!keep.has(id)) { group.remove(b.g); built.delete(id); }
     if (box3) { group.remove(box3); box3 = null; } const s = item(sel);
-    if (s && design) { const f = check(s, true), e = new THREE.LineSegments(new THREE.EdgesGeometry(BOX), new THREE.LineBasicNodeMaterial({ color: f.level === 'bad' ? 0xd04a3a : f.level === 'warn' ? 0xe0a03a : 0xe0653a, depthTest: false, transparent: true })); e.scale.set(s.w + .02, Math.max(s.h, .02) + .02, s.d + .02); e.position.set(s.x, (s.lift || 0) + Math.max(s.h, .02) / 2, s.z); e.rotation.y = -rad(s.rot); e.renderOrder = 9; box3 = e; group.add(e); }
+    if (s && design) { const f = check(s, true), e = new THREE.LineSegments(new THREE.EdgesGeometry(BOX), new THREE.LineBasicNodeMaterial({ color: f.level === 'bad' ? 0xec5f52 : f.level === 'warn' ? 0xf0913c : 0xf2c14e, depthTest: false, transparent: true })); e.scale.set(s.w + .02, Math.max(s.h, .02) + .02, s.d + .02); e.position.set(s.x, (s.lift || 0) + Math.max(s.h, .02) / 2, s.z); e.rotation.y = -rad(s.rot); e.renderOrder = 9; box3 = e; group.add(e); }
     // walking avoids furniture
     ctx.nav.set(baseNav); for (const i of st.items) if (blocks(i)) for (const c of cells(i, .14)) if (c >= 0) ctx.nav[c] = 0;
     ctx.dirty();
@@ -277,7 +277,7 @@ export function initStudio(ctx) {
     <button id="sundo" title="Undo (Ctrl+Z)">Undo</button><button id="sredo" title="Redo (Ctrl+Y)">Redo</button><button id="smeasure" aria-pressed="false" title="Show clear floor widths under the pointer">Measure</button><button id="sfit" title="Fit the whole plan">Fit</button></div>
     <svg id="ssvg" tabindex="0"><g id="sbg"></g><g id="sitems"></g><g id="sover"></g></svg><p id="stip"></p></section>
   <aside id="spanel"><nav class="tabs" role="tablist"><button data-tab="add" role="tab">Add</button><button data-tab="item" role="tab">Item</button><button data-tab="list" role="tab">List</button><button data-tab="finish" role="tab">Finishes</button><button id="sflip" class="narrow" aria-pressed="false">Plan</button></nav>
-    <div data-pane="add"><input id="sq" type="search" placeholder="Search furniture" aria-label="Search furniture"><p class="note">Sizes are W × D × H in cm. Click one to place it in <b id="sinto">the living room</b>, then drag it on the plan.</p><div id="scat"></div>
+    <div data-pane="add"><div id="sempty"><p class="note">The unit is empty. Start from a furnished layout you can move and swap, or pick pieces one by one below.</p><button class="main" id="astart">Suggest a layout for the whole unit</button></div><input id="sq" type="search" placeholder="Search furniture" aria-label="Search furniture"><p class="note">Sizes are W × D × H in cm. Click one to place it in <b id="sinto">the living room</b>, then drag it on the plan.</p><div id="scat"></div>
       <details id="scustom"><summary>Add your own piece</summary><label>Paste the product's size details<textarea id="cpaste" rows="3" placeholder="e.g. W210 x D88 x H83 cm, or Width 160 cm Depth 75 cm Height 74 cm"></textarea></label><button id="cparse" class="ghost">Read sizes</button><p id="cmsg" class="note"></p>
         <label>Name<input id="cname" placeholder="e.g. Linen 3-seater sofa"></label><label>Shape<select id="cshape">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
         <div class="row3"><label>W cm<input id="cw" type="number" min="1" inputmode="decimal"></label><label>D cm<input id="cd" type="number" min="1" inputmode="decimal"></label><label>H cm<input id="ch" type="number" min="0" inputmode="decimal"></label></div>
@@ -512,10 +512,11 @@ export function initStudio(ctx) {
   $('#sflip').onclick = () => { const p = document.body.classList.toggle('plan3d'); $('#sflip').setAttribute('aria-pressed', p); if (p) requestAnimationFrame(fitView); ctx.size(); };
 
   // ---------- refresh everything after a change
+  $('#astart').onclick = () => starter();
   function refresh() {
     drawItems(); sync3D(); $('#sundo').disabled = !past.length; $('#sredo').disabled = !future.length;
     if (tab === 'item') renderInspector(); if (tab === 'list') renderList(); if (tab === 'finish') renderFinishes();
-    $('#dcount').textContent = st.items.length ? st.items.length : '';
+    $('#dcount').textContent = st.items.length ? st.items.length : ''; $('#sempty').hidden = !!st.items.length;
   }
   function setDesign(on) {
     design = on; document.body.classList.toggle('design', on); $('#design').setAttribute('aria-pressed', on); ctx.size();
