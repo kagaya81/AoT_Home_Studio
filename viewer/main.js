@@ -126,7 +126,7 @@ async function main(uid) {
 
   // ---------- state
   const EYE = 1.5, S = { x: 0, z: 0, yaw: 0, pitch: 0, path: null, mode: 'walk', dirty: 3, tyaw: null, tp: null };
-  const PX = (x, y) => [(x - 320) / 42, -(U.oy - y) / 42];
+  const PPM = U.s || 42, PX = (x, y) => [(x - 320) / PPM, -(U.oy - y) / PPM];
   const SPOTS = U.spots;
   const aim = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
   function go(id, fade = true) { const s = SPOTS[id]; if (!s) return; const f = () => { const [x, z] = PX(s[1], s[2]), c = nearest(x, z, 1), p = c >= 0 ? centre(c) : new V3(x, 0, z), [tx, tz] = PX(s[3], s[4]); S.x = p.x; S.z = p.z; S.yaw = aim(p.x, p.z, tx, tz); S.pitch = s[5]; S.path = null; S.tyaw = null; setMode('walk'); S.dirty = 3; }; if (!fade) return f(); $('#fade').classList.add('on'); setTimeout(() => { f(); setTimeout(() => $('#fade').classList.remove('on'), 60); }, 190); }
@@ -193,7 +193,7 @@ async function main(uid) {
   function place() {
     if (S.mode === 'doll') { const c = new V3(...U.centre), w = innerWidth < innerHeight ? 2.2 : 1; cam.position.set(c.x + Math.sin(doll.th) * Math.sin(doll.ph) * doll.r * w, c.y + Math.cos(doll.ph) * doll.r * w, c.z + Math.cos(doll.th) * Math.sin(doll.ph) * doll.r * w); cam.up.set(0, 1, 0); cam.lookAt(c); }
     else { cam.position.set(S.x, EYE, S.z); cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); const n = inR(S.x, S.z); if (n !== cur || !place.did) { cur = n; place.did = true; $('#room').textContent = RN[n]; for (const p of pl.querySelectorAll('path[data-r]')) p.classList.toggle('on', p.dataset.r === n); } }
-    cam.updateMatrixWorld(); me.setAttribute('transform', `translate(${S.x * 42 + 320} ${U.oy + S.z * 42}) rotate(${-S.yaw * 180 / Math.PI})`);
+    cam.updateMatrixWorld(); me.setAttribute('transform', `translate(${S.x * PPM + 320} ${U.oy + S.z * PPM}) rotate(${-S.yaw * 180 / Math.PI})`);
   }
   function frame() { place(); pickMirrors(); post.render(); }
   function loop() {

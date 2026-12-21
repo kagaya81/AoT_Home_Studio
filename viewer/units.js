@@ -1,4 +1,4 @@
-// What the viewer needs to know about each unit. Coordinates are floor plan pixels, 42 px = 1 m; oy is the pixel row at z = 0.
+// What the viewer needs to know about each unit. Coordinates are floor plan pixels, 42 px = 1 m unless s gives another scale; oy is the pixel row at z = 0.
 // spots: name, standing point x y, looking at x y, pitch
 export const UNITS = {
   d1: {
@@ -8,7 +8,7 @@ export const UNITS = {
     labels: { master: ['Master', 384, 206], bed2: ['Bed 2', 498, 172], bed3: ['Bed 3', 605, 172], bed4: ['Bed 4', 498, 346], mbath: ['Bath', 400, 322], bath2: ['Bath 2', 604, 325], wc: ['WC', 632, 387], living: ['Living', 723, 232], balcony: ['Balcony', 727, 102], kitchen: ['Kitchen', 684, 440], hs: ['Store', 797, 433] },
   },
   d3f: {
-    name: 'Type D3F', beds: 'Four bedrooms', area: '111 sqm / 1195 sqft', oy: 514, view: '320 42 578 455', centre: [7.5, .4, -5.1], far: 19, start: 'living',
+    name: 'Type D3F', beds: 'Four bedrooms', area: '111 sqm / 1195 sqft', oy: 514, s: 40, view: '320 42 578 455', centre: [7.88, .4, -5.36], far: 20, start: 'living',
     spots: { living: ['Living', 733, 274, 868, 168, -.10], study: ['Flexi space', 731, 233, 668, 178, -.12], balcony: ['Balcony', 766, 128, 700, 80, -.2], lounge: ['Balcony lounge', 775, 118, 836, 84, -.2], dining: ['Dining', 775, 262, 838, 322, -.17], kitchen: ['Kitchen', 712, 283, 690, 380, -.13], sink: ['Kitchen sink', 698, 372, 757, 296, -.1], yard: ['Yard', 738, 402, 700, 450, -.14], wc: ['WC', 753, 463, 712, 476, -.34], hs: ['Store', 780, 424, 816, 480, -.12], corridor: ['Corridor', 655, 260, 450, 260, -.04], bed2: ['Bedroom 2', 527, 203, 474, 130, -.16], bed3: ['Bedroom 3', 570, 206, 640, 138, -.13], bed4: ['Bedroom 4', 529, 314, 470, 376, -.18], bath2: ['Bath 2', 610, 293, 572, 345, -.22], master: ['Master bedroom', 424, 250, 350, 160, -.14], mbath: ['Master bath', 420, 292, 396, 352, -.2], entry: ['Entrance', 882, 378, 770, 330, -.06] },
     plan: { master: 'M328 121H440V281H328Z', corridor: 'M440 240H661V281H440Z', bed2: 'M448 106H549V235H448Z', bed3: 'M553 106H657V235H553Z', bed4: 'M448 285H549V412H448Z', mbath: 'M328 285H440V357H368V335H328Z', bath2: 'M557 285H621V317H657V357H557Z', living: 'M734 136H869V337H890V397H760V281H661V239H734Z', study: 'M661 136H734V239H661Z', balcony: 'M655 49H869V132H683V108H667V79H655Z', kitchen: 'M663 287H756V399H763V453H687V409H663Z', wc: 'M703 457H759V489H703Z', hs: 'M773 406H827V489H773Z' },
     labels: { master: ['Master', 384, 206], bed2: ['Bed 2', 498, 172], bed3: ['Bed 3', 605, 172], bed4: ['Bed 4', 498, 356], mbath: ['Bath', 400, 322], bath2: ['Bath 2', 604, 325], study: ['Flexi', 697, 194], living: ['Living', 802, 214], balcony: ['Balcony', 768, 98], kitchen: ['Kitchen', 710, 354], wc: ['WC', 731, 479], hs: ['Store', 800, 454] },

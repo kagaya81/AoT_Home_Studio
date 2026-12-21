@@ -3,6 +3,7 @@
 # with D1 pieces (bedroom 4, bathrooms, kitchen layout, balcony set).
 import geo
 geo.OY[0]=514
+geo.S=40.   # 40 plan pixels per metre (not 42): matches the developer's dimensioned plan - master 2.8 x 4.0 m, bedrooms 2.5 x 3.2 m, living 5.28 x 6.5 m, balcony 2.2 m deep
 from rooms import *
 pillow.__defaults__=(12,True,.001,2.6)
 FX=np.diag([-1.,1,1,1])
@@ -292,4 +293,4 @@ area((X(767),Y(60),1.45),(0,-1,0),(1,0,0),4.6,2.5,1.5,D,True); area((X(665),Y(68
 area((X(689.5),Y(433),1.6),(1,0,0),(0,1,0),.75,1.2,.7,D,True); area((X(383),Y(354),1.65),(0,1,0),(1,0,0),.6,1.,.6,D,True); area((X(578),Y(354),1.65),(0,1,0),(1,0,0),.65,1.,.6,D,True); area((X(704),Y(477),1.9),(1,0,0),(0,1,0),.45,.55,.5,D,True)
 RC=dict(master=(328,121,440,281),corridor=(440,240,661,281),bed2=(448,106,549,235),bed3=(553,106,657,235),bed4=(448,285,549,412),mbath=(328,285,440,357),bath2=(557,285,657,357),wc=(703,457,759,489),living=(661,136,869,397),balcony=(655,49,869,136),kitchen=(663,281,763,453),hs=(773,406,827,489))
 PC=dict(living=(790,252),balcony=(776,120),corridor=(552,260),master=(422,235),bed2=(515,172),bed3=(590,200),bed4=(522,305),mbath=(402,325),bath2=(600,335),wc=(733,471),kitchen=(710,350),hs=(795,446))
-GRID=(14.3,11.7); SPAN=16.; START=(740,260)
+GRID=(15.1,12.3); SPAN=16.8; START=(740,260)
