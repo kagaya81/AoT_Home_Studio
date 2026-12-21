@@ -202,7 +202,8 @@ async function main(uid) {
   // ---------- start
   ui.msg.textContent = 'Polishing surfaces'; await tick();
   const [, at] = parse(); go(at in SPOTS ? at : U.start, false); size(); place(); addEventListener('hashchange', () => { const [u, r] = parse(); if (u !== uid) location.reload(); else if (r) go(r); });
-  $('#units').onclick = () => { history.replaceState(null, '', ' '); location.hash = ''; location.reload(); };
+  $('#units').onclick = () => { try { history.pushState(null, '', location.pathname + location.search); } catch { } location.reload(); };
+  addEventListener('popstate', () => { if (!parse()[0]) location.reload(); });
   window.__t = { RT: THREE.RenderTarget, S, go, frame, doll, setMode, cam, renderer, mirrors, pickMirrors, size, post, scene, meshes, route, nearest, cell, ok };
   if (Q.has('still')) { frame(); } else { frame(); renderer.setAnimationLoop(loop); }
   ui.bar.style.width = '100%'; $('#load').classList.add('done'); setTimeout(() => { $('#load').hidden = true; }, 700); document.body.classList.add('ready'); window.__ready = performance.now() - T1;
@@ -211,6 +212,6 @@ async function main(uid) {
 // ---------- start: pick a unit, or open the one named in the address (#d3f, #d3f-kitchen)
 function parse() { const h = location.hash.slice(1).toLowerCase(), i = h.indexOf('-'), u = i < 0 ? h : h.slice(0, i); return u in UNITS ? [u, i < 0 ? '' : h.slice(i + 1)] : [null, '']; }
 function open(id) { $('#pick').hidden = true; main(id).catch(fail); }
-for (const b of document.querySelectorAll('[data-unit]')) b.onclick = () => { try { history.replaceState(null, '', '#' + b.dataset.unit); } catch { } open(b.dataset.unit); };
+for (const b of document.querySelectorAll('[data-unit]')) b.onclick = () => { try { history.pushState(null, '', '#' + b.dataset.unit); } catch { } open(b.dataset.unit); };
 { const [u] = parse(); if (u) open(u); else { $('#pick').hidden = false; addEventListener('hashchange', function f() { const [v] = parse(); if (v && !$('#pick').hidden) { removeEventListener('hashchange', f); open(v); } }); } }
 window.__picked = true;
