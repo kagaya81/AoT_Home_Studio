@@ -65,6 +65,13 @@ for i in range(n):
     cut=r.integers(0,w); v2=r.uniform(-.05,.05); L=slice(cut,w); b[:,L]*=1+v2
     b[:,cut:cut+3]*=.72; b[:2]*=.76; b[-1:]*=.85; o[i*ph:(i+1)*ph]=b
 save('oak',o,86)
+# vinyl planks for the bare shell: light greige oak look, 18 cm boards (tile 1.5 m x 1.44 m), faint bevels
+h,w=1024,1536; o=np.zeros((h,w,3),np.float32); n=8; ph=h//n; r=np.random.default_rng(7)
+for i in range(n):
+    s=r.integers(0,9999); g=noise(ph,w,1.1,s,lo=2,ax=9,ay=.35); k=noise(ph,w,1.8,s+1,lo=1,ax=5,ay=.7); fi=noise(ph,w,.3,s+2,lo=30,ax=14,ay=.4)
+    v=1+.03*g+.035*k+.015*fi+r.uniform(-.03,.03); b=C('#d3c6b4')*v[...,None]*np.array([1,1-.008*r.random(),1-.02*r.random()])
+    cut=r.integers(0,w); b[:,cut:]*=1+r.uniform(-.035,.035); b[:,cut:cut+2]*=.8; b[:2]*=.84; b[-1:]*=.9; o[i*ph:(i+1)*ph]=b
+save('vinyl',o,86)
 # walnut, pale wood
 def wood(n,c,seed,amp=.1):
     a=noise(512,1024,1.2,seed,lo=2,ax=8,ay=.4);b=noise(512,1024,1.9,seed+1,ax=4,ay=.8);save(n,C(c)*(1+amp*a+amp*.8*b)[...,None],84)

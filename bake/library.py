@@ -8,6 +8,7 @@ from kit import *
 mat('quartzW','stone',col='#f6f4f1',rough=.28,tile=1.4); mat('greigeL',col='#d3cabf',rough=.32); mat('greigeD',col='#bdb2a6',rough=.35)
 mat('glassS',col='#e9efee',rough=.04,lm=False,glass=1); mat('frameK',col='#2b2826',rough=.35,metal=.6,lm=False)
 
+@fixed
 def cove(x0,y0,x1,y1,z,face='+y',w=1.2,col=(1,.80,.58)):
     """LED cove along a bulkhead edge: a thin lit strip and a soft upward-and-out area light"""
     if face in('+y','-y'):
@@ -17,6 +18,7 @@ def cove(x0,y0,x1,y1,z,face='+y',w=1.2,col=(1,.80,.58)):
         x=x0 if face=='-x' else x1; B('led',x-.5,y0,x+.5,y1,z-.006,z,0,col=False)
         area((X(x),(Y(y0)+Y(y1))/2,z+.02),((-.6 if face=='-x' else .6),0,1),(0,1,0),(y0-y1)/-S,.05,w,col)
 
+@fixed
 def peninsula(x0,y0,x1,y1,sink=None,front='-y',top=.05,h=.90,base='greigeL',waterfall='+x'):
     """Counter in white quartz with a thick top. front: the side seen from the living area (a plain panel);
     the working side gets drawer fronts. sink=(a,b) along x for an undermount sink. waterfall: end that drops to the floor."""
@@ -38,10 +40,12 @@ def peninsula(x0,y0,x1,y1,sink=None,front='-y',top=.05,h=.90,base='greigeL',wate
     elif waterfall=='-x': B('quartzW',x0,y0,x0+3,y1,0,h-.002,.003)
     B('ledw',x0+1,(y0 if front=='-y' else y1)-.6,x1-4,(y0 if front=='-y' else y1)+.6,.08,.086,0,col=False)  # toe-kick glow
 
+@fixed
 def screen(x0,x1,y,z0,z1,m='glassS'):
     """frameless glass panel standing on a counter, with a slim dark cap"""
     B(m,x0,y-.2,x1,y+.2,z0,z1,0,skip='-z',col=False); B('frameK',x0,y-.35,x1,y+.35,z1-.012,z1,.001,col=False)
 
+@fixed
 def partition(x0,x1,y,door,z1=2.4,dark='frameK'):
     """glass partition across a room at plan y, with an open sliding door at door=(a,b) shown parked beside the gap"""
     a,b=door; w=b-a
@@ -53,6 +57,7 @@ def partition(x0,x1,y,door,z1=2.4,dark='frameK'):
     s=b+.6 if b+w<=x1 else a-w-.6; B('glassS',s,y+.9,s+w,y+1.3,.04,z1-.06,0,col=False); B(dark,s,y+.8,s+w,y+1.4,z1-.08,z1-.05,.001,col=False)
     for x in(s,s+w): B(dark,x-.35,y+.8,x+.35,y+1.4,.04,z1-.06,.001,col=False)
 
+@fixed
 def tall_unit(x0,y0,x1,y1,face='-x',niche=(1.0,1.55),fridge=None,m='greigeL'):
     """floor-to-ceiling cabinets with a lit open niche. face: side the doors look toward. fridge=(a,b) along y keeps a full-height door."""
     H_=2.4; B('dark',x0,y0,x1,y1,0,.08,.002)
@@ -61,6 +66,7 @@ def tall_unit(x0,y0,x1,y1,face='-x',niche=(1.0,1.55),fridge=None,m='greigeL'):
     segs=[]; cuts=[y0]+([fridge[0],fridge[1]] if fridge else [])+[y1]
     for p,q in zip(cuts[:-1],cuts[1:]):
         isf=fridge and abs(p-fridge[0])<.01
+        if isf and BARE: continue   # fridge not supplied: leave the housing open
         if isf: B(m,min(fx,inner),p+.15,max(fx,inner),q-.15,.08,H_,.002); B('steel',fx+d*.2-.3,q-2.2,fx+d*.2+.3,q-1.6,.9,1.6,.002,col=False); continue
         B(m,min(fx,inner),p+.15,max(fx,inner),q-.15,.08,n0-.03,.002); B(m,min(fx,inner),p+.15,max(fx,inner),q-.15,n1+.03,H_,.002)
         for z in(.42,.72): B('dark',fx-.2,p+.3,fx+.2,q-.3,z-.004,z+.004,0,col=False)
@@ -70,6 +76,7 @@ def tall_unit(x0,y0,x1,y1,face='-x',niche=(1.0,1.55),fridge=None,m='greigeL'):
         area(((X(fx)+X(back))/2,(Y(p)+Y(q))/2,n1-.01),(0,0,-1),(1,0,0),abs(x1-x0)/S*.8,(q-p)/S*.8,.45,(1,.86,.7))
         cx=(fx+back)/2; yy=np.linspace(p+4,q-4,4)
         for i,y in enumerate(yy):
+          with loose():
             if i<2: lathe('glass',[(0,n0),(.03,n0),(.006,n0+.01),(.005,n0+.12),(.035,n0+.16),(.036,n0+.24),(0,n0+.24)],16,(X(cx),Y(y),0),col=False)
             else: lathe('glass',[(0,n0),(.04,n0),(.045,n0+.1),(.04,n0+.11),(0,n0+.11)],16,(X(cx),Y(y),0),col=False)
 
@@ -77,6 +84,7 @@ def tall_unit(x0,y0,x1,y1,face='-x',niche=(1.0,1.55),fridge=None,m='greigeL'):
 # and a row of opal globe pendants.
 mat('marbleG','marble',col='#6f9a82',rough=.22,tile=1.); mat('cognac',col='#8f532c',rough=.42)
 
+@loosef
 def dining_table(x0,y0,x1,y1,top='marbleG',legs='walnut',h=.75):
     """marble top with a slim edge, on two walnut sled legs set in from the ends (legs run along y)"""
     slab(top,rrect(X(x0),Y(y1),X(x1),Y(y0),.05,6),h-.035,h,.006)
@@ -84,6 +92,7 @@ def dining_table(x0,y0,x1,y1,top='marbleG',legs='walnut',h=.75):
     for x in(x0+9,x1-9):
         B(legs,x-1.3,y0+5,x+1.3,y1-5,.02,h-.06,.004); B(legs,x-1.6,y0+4,x+1.6,y1-4,0,.03,.004)
 
+@loosef
 def leather_chair(x,y,rz,m='cognac',legs='walnut'):
     """dining chair with a padded cognac leather seat and a curved low back on tapered walnut legs; faces local +y"""
     with xf(T(X(x),Y(y))@Rz(rz)):
@@ -94,6 +103,7 @@ def leather_chair(x,y,rz,m='cognac',legs='walnut'):
         for a,b in((-.18,-.15),(.18,-.15),(.18,.17),(-.18,.17)): tube(legs,[(a,b,.42),(a*1.08,b*1.08,0)],.013,8)
         for s in(-1,1): tube(legs,[(s*.2,-.15,.48),(s*.21,-.17,.70)],.011,8,col=False)
 
+@loosef
 def globe_pendants(xs,y,z=1.75,r=.11,ceiling=2.8,w=.35):
     """opal glass globes on black cords, each with a warm point light"""
     for x in xs:

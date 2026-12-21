@@ -8,7 +8,7 @@ UNIT=os.environ.get('UNIT','d1')
 async def main(views,w=int(os.environ.get('W',960)),h=int(os.environ.get('H',600)),mode=os.environ.get('MODE','webgl')):
     async with async_playwright() as p:
         a=['--enable-unsafe-webgpu','--enable-features=Vulkan','--ignore-gpu-blocklist'] if mode=='webgpu' else []
-        b=await p.chromium.launch(args=a); pg=await b.new_page(viewport=dict(width=w,height=h)); errs=[]
+        b=await p.chromium.launch(args=a,**({'executable_path':os.environ['CHROME']} if os.environ.get('CHROME') else {})); pg=await b.new_page(viewport=dict(width=w,height=h)); errs=[]
         pg.on('console',lambda m:errs.append(m.text[:600]) if m.type in('error','warning') else None); pg.on('pageerror',lambda e:errs.append('PE '+str(e)[:800]))
         t=time.time(); await pg.goto(f'http://127.0.0.1:{port}/?still=1&dpr=1'+('&webgl=1' if mode!='webgpu' else '')+'#'+UNIT)
         try: await pg.wait_for_function('window.__ready||document.querySelector("#err").textContent',timeout=240000)

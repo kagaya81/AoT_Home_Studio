@@ -1,22 +1,39 @@
 # Condo unit walkthroughs
 
-Walkable, first-person 3D models of five condo units, traced from their floor plans. Built with three.js on WebGPU, with automatic WebGL 2 fallback. The site opens on a page where you pick the unit.
+Walkable, first-person 3D models of nine condo units, traced from their floor plans. Built with three.js on WebGPU, with automatic WebGL 2 fallback. The site opens on a page where you pick the unit.
 
-| Unit | Area | Based on |
-| --- | --- | --- |
-| Type C1 | 78 sqm / 840 sqft | Floor plan only, furnished with the C4S master bedroom and finishes, D1 bedrooms, bathrooms and sofa, the C2P balcony and the library's Rivelle-style kitchen peninsula and dining set |
-| Type C2P | 81 sqm / 872 sqft | Floor plan and showflat |
-| Type C3S | 86 sqm / 926 sqft | Floor plan only, on D1's room sizes; furnished with the C4S master (mirrored), D1 bedroom 4 (turned north), the C2P panelled bedroom, a C2P banquette with the C1 marble TV wall, D1 dining and bathrooms |
-| Type C4S | 88 sqm / 947 sqft | Floor plan and showflat |
-| Type D1 | 95 sqm / 1023 sqft | Floor plan and showflat |
-| Type D3F | 111 sqm / 1195 sqft | Floor plan only, furnished by mixing the C2P model (living, dining, flexi corner, master, bedrooms 2 and 3, finishes) with D1 pieces (bedroom 4, bathrooms, kitchen layout, balcony) |
-| Type D2F | 112 sqm / 1206 sqft | Floor plan only, furnished with pieces from the C4S and C2P models and the D1 bathrooms |
-| Type D4P | 112 sqm / 1206 sqft | Floor plan only, D2F's sibling plan with a dry kitchen: library Rivelle-style dry kitchen and dining, C1 marble TV wall, C2P banquette and master (mirrored), D1 bedrooms and bathrooms |
-| Type E1 | 126 sqm / 1356 sqft | Floor plan only, five bedrooms: D1 marble TV wall and sofa, C2P glass dining, mural and panelled bedrooms, library dry kitchen, C4S wet kitchen and balcony, D1 master (mirrored) and bedroom 3, D2F brick-wall bedroom as the junior master |
+Types C1, C2P, C3S, C4S, D1, D2F, D3F, D4P and E1, from 78 to 126 sqm.
 
-Type C4S follows its showflat in joining bedrooms 2 and 3 into one children's suite. The floor plan has a wall between them; a brass strip on the floor marks where it would stand.
+Each unit is shown bare, as the developer hands it over:
 
-These are unofficial reconstructions. The plans carry no dimensions, so the scale is estimated from the floor area, ceiling heights are estimates, and beds are slightly shortened. Do not use them to measure for furniture or renovation.
+- built-in wardrobe in every bedroom
+- kitchen cabinets, hob, hood, oven and washing machine (no fridge)
+- dry kitchen and glass partition where the plan has them
+- bathrooms and WC as fitted
+- plain white walls and vinyl plank floors in the living, dining and bedrooms
+- no curtains, rugs, feature walls or loose furniture
+
+The developer supplies no lights. Ceiling downlights are added so the rooms read well; treat them as a suggestion.
+
+To bake the old furnished showflat versions, set `SHOWFLAT=1` before `export.py` (see below).
+
+## Design mode
+
+Press Design in the top bar to plan furniture. The screen splits into a floor plan, the 3D view and a side panel.
+
+- Add: a catalogue of common pieces with real sizes, or your own piece. Paste the size text from a product page (for example `W210 x D88 x H83 cm`) and it reads the width, depth and height.
+- Drag pieces on the plan or in the 3D view. Drag the round handle to rotate, or press R. Arrow keys nudge by 1 cm (Shift for 10 cm), Delete removes, Ctrl+Z undoes. Pieces snap flush to nearby walls; hold Alt to stop that.
+- Fit checks use the unit's own model: walls, built-in fittings (wardrobes, kitchen, bathrooms), other furniture, door openings, 55 cm in front of wardrobe doors, and whether every room can still be reached from the entrance.
+- Measure shows clear widths across the floor under the pointer.
+- Suggested layout furnishes the unit with a sofa set, beds, desks and a fridge where they fit.
+- List: everything placed, by room, with prices you enter. Copy it or download a CSV.
+- Finishes: wall paint per room and a floor tone, previewed on the baked lighting.
+
+Designs are saved in the browser, per unit. Export a design to a file to keep it or open it elsewhere. Furniture is shown as simple shapes at the sizes given, not the maker's model.
+
+Open a unit straight in Design mode with `?design=1`, for example `index.html?design=1#d1`.
+
+These are unofficial reconstructions. The plans carry no dimensions, so the scale is estimated from the floor area, ceiling heights are estimates, and beds are slightly shortened. Use Design mode to try layouts, but measure on site before you buy furniture or renovate.
 
 ## Run it
 
@@ -33,7 +50,7 @@ Link straight to a unit or a room with `#c1`, `#c2p`, `#c3s`, `#c4s`, `#d1`, `#d
 
 ## Change the viewer
 
-Edit `viewer/main.js`, `viewer/units.js` (room buttons, plan and starting views for each unit) or `viewer/index.src.html`, then:
+Edit `viewer/main.js`, `viewer/studio.js` (Design mode), `viewer/units.js` (room buttons, plan and starting views for each unit) or `viewer/index.src.html`, then:
 
     cd viewer
     npm install
@@ -50,10 +67,11 @@ The models are generated by Python 3.13 scripts in `bake/`, using Blender's Cycl
 | `library.py` | Shared design library of reusable pieces that any unit can import (C1, D4P and E1 use its kitchen and dining pieces). It holds pieces after the Rivelle E1 showflat: a green marble `dining_table`, cognac `leather_chair` and `globe_pendants` (used in C1), and a dry kitchen set: `peninsula` (quartz top with waterfall end, optional sink, toe-kick LED), `screen` (frameless glass splash panel), `partition` (framed glass wall with a sliding door), `tall_unit` (floor-to-ceiling cabinets with a lit niche and fridge door) and `cove` (LED cove light) |
 | `rooms.py` | Room modules shared by the units |
 | `kit.py` | Materials, wall builder and furniture |
-| `geo.py` | Shape helpers |
+| `geo.py` | Shape helpers. Also the markers that decide what a bare unit keeps: pieces built inside `loose()` or marked `@loosef` are left out unless `SHOWFLAT=1`; `@fixed` pieces (wardrobes, kitchens, bathrooms, doors, lights) always stay |
 | `scene.py` | Loads the unit named by `UNIT` |
 | `outdoor.py` | Renders the garden backdrop |
-| `export.py` | Writes geometry and the walking map |
+| `export.py` | Writes geometry, the walking map and the plan data for Design mode (room floors, doors, wardrobe fronts, built-in fittings) |
+| `planview.py` | Renders a top-down check image of a unit's geometry |
 | `bake.py` | Ray traces the light map |
 | `lm.py` | Denoises and compresses the light map |
 
@@ -64,11 +82,11 @@ Set `UNIT` to `c1`, `c2p`, `c3s`, `c4s`, `d1`, `d2f`, `d3f`, `d4p` or `e1`, then
     export UNIT=d3f
     python tex.py
     python outdoor.py
-    python export.py
+    python export.py          # SHOWFLAT=1 python export.py for the furnished version
     python bake.py 64 100 4096
     python lm.py 99
     cd ../viewer && npm run build
 
-The full bake took about half an hour on two CPU cores. For a quick preview use `python bake.py 4 100 4096`. `tex.py` and `outdoor.py` are shared, so run them once. Any change to geometry needs `export.py`, `bake.py` and `lm.py` again, because the light map layout changes with it.
+The full bake takes 10 to 20 minutes per unit on four CPU cores. For a quick preview use `python bake.py 4 100 4096`. `tex.py` and `outdoor.py` are shared, so run them once. Any change to geometry needs `export.py`, `bake.py` and `lm.py` again, because the light map layout changes with it.
 
 The denoiser needs `libtbb.so.12`. If it is not found, link it to the copy bundled in the `oidn` package and add that folder to `LD_LIBRARY_PATH` for `lm.py` only, as it stops Blender from loading. Without it, `lm.py` falls back to a simpler filter.

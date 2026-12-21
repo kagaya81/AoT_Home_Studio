@@ -2,7 +2,7 @@
 import sys,json,cv2,os
 import pack as pk; pk.pack(float(os.environ.get('DENS',100)),4096)
 from bl import *
-v,t=sign() if UNIT in('d1','d3f') else (np.zeros((3,3)),np.array([[0,1,2]]))  # the neon words belong to D1 and D3F
+v,t=sign() if UNIT in('d1','d3f') and not BARE else (np.zeros((3,3)),np.array([[0,1,2]]))  # the neon words belong to D1 and D3F
 v0=v[t].reshape(-1,3); nn=np.repeat(nrm(np.cross(v[t][:,1]-v[t][:,0],v[t][:,2]-v[t][:,0])),3,0)
 groups={}
 for p in PATCH: groups.setdefault((p['room'],p['mat']),[]).append(p)
@@ -26,7 +26,7 @@ for (r,m),ps in sorted(groups.items()):
             if (g*nv[f[:,0]]).sum()<0: f=f[:,::-1]
             f=f[ar>1e-10]; V.append(Q);N.append(nv);U.append(p['uv'].reshape(-1,2));L.append(p['auv'].reshape(-1,2) if 'auv' in p else np.zeros((len(Q),2)));I.append(f+o);o+=len(Q)
         emit(r,m,np.vstack(V),np.vstack(N),np.vstack(U),np.vstack(L),np.vstack(I).ravel())
-if UNIT in('d1','d3f'): emit('bed2','sign',v0,nn,np.zeros((len(v0),2)),np.zeros((len(v0),2)),np.arange(len(v0)))
+if UNIT in('d1','d3f') and not BARE: emit('bed2','sign',v0,nn,np.zeros((len(v0),2)),np.zeros((len(v0),2)),np.arange(len(v0)))
 import base64 as b64
 json.dump(dict(encoding='base64',bytes=len(out),data=b64.b64encode(bytes(out)).decode()),open(OUT+'geometry.json','w'))
 # nav grid 5cm
@@ -57,5 +57,10 @@ vs=np.where(nav[::-1],255,0).astype(np.uint8); vs=cv2.resize(np.where(walk[::-1]
 bits=np.packbits(nav.ravel()).tobytes(); import base64
 mt={n:{k:v for k,v in m.items() if v is not None} for n,m in M.items() if any(x['m']==n for x in tab)}
 pts=[dict(p=[round(l['p'][0],2),round(l['p'][1],2),round(l['p'][2],2)]) for l in LIGHTS if l['t']=='spot']
-json.dump(dict(lo=lo.tolist(),span=span,parts=tab,mats=mt,rooms=rooms,nav=dict(w=W,h=H_,cs=CS,b=base64.b64encode(bits).decode(),wall=base64.b64encode(np.packbits(inside.ravel()).tobytes()).decode())),open(OUT+'unit.json','w'),separators=(',',':'))
+# planning studio: floor of each room (carved boxes at floor level, world metres), doors, wardrobe fronts, fixed fittings
+areas={}
+for q in C:
+    if q[0]!='out' and q[5]<=.06 and q[6]>1.8: areas.setdefault(q[0],[]).append([round(X(q[1]),3),round(Y(q[4]),3),round(X(q[3]),3),round(Y(q[2]),3)])
+studio=dict(areas=areas,doors=DOORS,wards=WARDS,fix=base64.b64encode(np.packbits((g>0).ravel()).tobytes()).decode())
+json.dump(dict(lo=lo.tolist(),span=span,parts=tab,mats=mt,rooms=rooms,nav=dict(w=W,h=H_,cs=CS,b=base64.b64encode(bits).decode(),wall=base64.b64encode(np.packbits(inside.ravel()).tobytes()).decode()),studio=studio),open(OUT+'unit.json','w'),separators=(',',':'))
 print(len(out)/1e6,'MB',tv,ti//3,len(tab))
