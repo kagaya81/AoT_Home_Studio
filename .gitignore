@@ -8,3 +8,4 @@ bake/r/
 viewer/shots/
 *.log
 bake/cat/
+.venv/
