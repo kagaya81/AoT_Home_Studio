@@ -104,13 +104,13 @@ export function initStudio(ctx) {
 
   // ---------- access: can every room still be reached from the front door?
   const reachCache = new Map();
-  function reach(skip) {
-    const key = ver + '|' + (skip || ''); if (reachCache.has(key)) return reachCache.get(key); if (reachCache.size > 40) reachCache.clear();
-    const free = baseNav.slice(); for (const i of st.items) if (i.id !== skip && blocks(i)) for (const c of cells(i, .14)) if (c >= 0) free[c] = 0;
+  function reach(skip, extra) { // rooms reachable from the entrance, leaving out one piece or adding a trial one
+    const key = ver + '|' + (skip || ''); if (!extra && reachCache.has(key)) return reachCache.get(key); if (reachCache.size > 40) reachCache.clear();
+    const free = baseNav.slice(); for (const i of extra ? [...st.items, extra] : st.items) if (i.id !== skip && blocks(i)) for (const c of cells(i, .14)) if (c >= 0) free[c] = 0;
     const seen = new Uint8Array(W * H), q = [], s0 = nearestFree(free, START[0], START[1]); if (s0 >= 0) { seen[s0] = 1; q.push(s0); }
     while (q.length) { const c = q.pop(), x = c % W; for (const n of [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, c - W, c + W]) if (n >= 0 && n < W * H && free[n] && !seen[n]) { seen[n] = 1; q.push(n); } }
     const rooms = new Set(); for (const [k, L] of Object.entries(AREAS)) for (const [a, b, c, d] of L) { for (let x = a + CS / 2; x < c && !rooms.has(k); x += CS) for (let z = b + CS / 2; z < d; z += CS) { const n = cellOf(x, z); if (n >= 0 && seen[n]) { rooms.add(k); break; } } }
-    reachCache.set(key, rooms); return rooms;
+    if (!extra) reachCache.set(key, rooms); return rooms;
   }
   function nearestFree(free, x, z) { const c = cellOf(x, z); if (c >= 0 && free[c]) return c; for (let r = 1; r < 30; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const n = c + di + dj * W; if (n >= 0 && n < W * H && free[n]) return n; } return -1; }
   const blocks = i => !LOW_WALK.has(i.shape) && (i.lift || 0) < .5;
@@ -150,8 +150,9 @@ export function initStudio(ctx) {
       }
     }
     out.sort((p, q) => p[0] - q[0]); let caution = null;
-    for (const [, q] of out.slice(0, 900)) { const f = check(q, true); if (!f.errors.length) { if (!f.warnings.length) return snapWall(q); caution ??= q; } }
-    return caution && snapWall(caution);
+    const now = reach(), cuts = q => blocks(q) && [...now].some(r => !reach(null, q).has(r)); let tries = 0;
+    for (const [, c] of out.slice(0, 900)) { const q = snapWall(c), f = check(q, true); if (f.errors.length) continue; if (tries++ > 60) break; if (cuts(q)) continue; if (!f.warnings.length) return q; caution ??= q; }
+    return caution;
   }
   function snapWall(i) { // slide flush against anything within 6 cm, for square-on pieces
     if (i.rot % 90) return i; const o = { ...i }, ex = i.rot % 180 ? i.d / 2 : i.w / 2, ez = i.rot % 180 ? i.w / 2 : i.d / 2;
