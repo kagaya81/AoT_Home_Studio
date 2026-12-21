@@ -42,11 +42,23 @@ def lights():
         else:
             d=bpy.data.lights.new('a%d'%i,'AREA'); d.shape='RECTANGLE'; d.size=l['su']; d.size_y=l['sv']; d.energy=l['w']*(KD*math.pi*l['su']*l['sv'] if l['day'] else KA); z=-Vector(l['n']).normalized(); u=Vector(l['u']).normalized(); u=(u-z*u.dot(z)).normalized(); v=z.cross(u); M4=Matrix((u,v,z)).transposed().to_4x4()
         d.color=l['c']; o=bpy.data.objects.new(d.name,d); o.matrix_world=Matrix.Translation(l['p'])@M4; bpy.context.scene.collection.objects.link(o); o.visible_camera=False
+def gpu(s):
+    """Render on the GPU when BAKE_DEVICE names a backend (OPTIX, CUDA, HIP, ONEAPI, METAL); otherwise, or if none is found, on the CPU."""
+    want=os.environ.get('BAKE_DEVICE','CPU').upper()
+    if want=='CPU': print('device CPU'); return
+    try:
+        pr=bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type=want
+        (pr.refresh_devices if hasattr(pr,'refresh_devices') else pr.get_devices)()
+        on=[d for d in pr.devices if d.type==want]
+        for d in pr.devices: d.use=d in on
+        if on: s.cycles.device='GPU'; print('device',want,', '.join(d.name for d in on)); return
+        print(f'device: no {want} GPU found, using the CPU')
+    except Exception as e: print(f'device: {want} not available ({e}), using the CPU')
 def setup(spp,b=4):
     s=bpy.context.scene
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     s.render.engine='CYCLES'; s.cycles.device='CPU'; s.cycles.samples=spp; s.cycles.use_adaptive_sampling=False; s.cycles.max_bounces=b; s.cycles.diffuse_bounces=b; s.cycles.caustics_reflective=False; s.cycles.caustics_refractive=False; s.cycles.sample_clamp_indirect=6; s.cycles.use_light_tree=True; s.render.threads_mode='AUTO'; s.world=bpy.data.worlds.new('w'); s.world.color=(0,0,0)
-    return s
+    gpu(s); return s
 def sign():
     cu=bpy.data.curves.new('t','FONT'); cu.body='GOOD\n  VIBES'; cu.size=.115; cu.extrude=.009; cu.bevel_depth=.0; cu.space_line=.85; cu.resolution_u=3
     o=bpy.data.objects.new('t',cu); bpy.context.scene.collection.objects.link(o); dx,dy={'d1':(5,3)}.get(__import__('os').environ.get('UNIT'),(0,0)); o.matrix_world=Matrix.Translation((X(449.2+dx),Y(135+dy),1.55))@Matrix(((0,0,1,0),(1,0,0,0),(0,1,0,0),(0,0,0,1)))

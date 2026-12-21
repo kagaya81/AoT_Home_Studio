@@ -87,6 +87,21 @@ Set `UNIT` to `c1`, `c2p`, `c3s`, `c4s`, `d1`, `d2f`, `d3f`, `d4p` or `e1`, then
     python lm.py 99
     cd ../viewer && npm run build
 
-The full bake takes 10 to 20 minutes per unit on four CPU cores. For a quick preview use `python bake.py 4 100 4096`. `tex.py` and `outdoor.py` are shared, so run them once. Any change to geometry needs `export.py`, `bake.py` and `lm.py` again, because the light map layout changes with it.
+The full bake takes 10 to 15 minutes per unit on four CPU cores.
+
+### Bake on an NVIDIA graphics card
+
+Set `BAKE_DEVICE` to render the lighting on the GPU, which is many times faster than the CPU. For an RTX card use `OPTIX`; `CUDA` also works on older NVIDIA cards, `HIP` on AMD and `METAL` on Apple silicon. If no such card is found, the bake says so and runs on the CPU.
+
+Linux or macOS:
+
+    BAKE_DEVICE=OPTIX python bake.py 64 100 4096
+
+Windows PowerShell:
+
+    $env:BAKE_DEVICE="OPTIX"; $env:UNIT="d3f"
+    python bake.py 64 100 4096
+
+The first lines of the output say which device it used, for example `device OPTIX NVIDIA GeForce RTX 3080 Ti`. Keep the NVIDIA driver up to date; OptiX needs a recent one. With a fast card you can raise the samples, for example `python bake.py 256 100 4096`, for smoother light at little cost in time. For a quick preview use `python bake.py 4 100 4096`. `tex.py` and `outdoor.py` are shared, so run them once. Any change to geometry needs `export.py`, `bake.py` and `lm.py` again, because the light map layout changes with it.
 
 The denoiser needs `libtbb.so.12`. If it is not found, link it to the copy bundled in the `oidn` package and add that folder to `LD_LIBRARY_PATH` for `lm.py` only, as it stops Blender from loading. Without it, `lm.py` falls back to a simpler filter.
