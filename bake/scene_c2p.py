@@ -1,7 +1,7 @@
 # Type C2P, 81 sqm: three bedrooms, living and dining in one long room with the entrance at its south-east corner.
 # Layout from the developer's plan (scaled at about 41 plan pixels to the metre); finishes and furniture follow the C2P showflat.
 import geo
-geo.OY[0]=460
+geo.OY[0]=460; geo.S=41.   # 41 px per metre (not 42): matches the developer's dimensioned plan (master 2.7 x 3.7 m, bedrooms 2.5 x 3.2 m, living 2.8 x 5.7 m)
 from rooms import *
 pillow.__defaults__=(12,True,.001,2.6)
 mat('wallc','weavewall',rough=.85,tile=1.6,spec=.3); mat('rug_c2p','rug_c2p',rough=.95,spec=.15); mat('rug_c2m','rug_c2m',rough=.95,spec=.15)
@@ -17,16 +17,16 @@ C=[]
 c=lambda r,*a:C.append((r,)+a)
 # outdoors beyond the windows
 c('out',340,-20,700,61,-1,3.2); c('out',345,-20,463,115,-1,3.2); c('out',471,-20,574,87,-1,3.2); c('out',582,-20,684,87,-1,3.2)
-c('out',697,-20,830,38,-1,3.2); c('out',806,-20,860,76,-1,3.2); c('out',340,352,575,460,-1,3.2)
+c('out',697,-20,830,30,-1,3.2); c('out',806,-20,860,76,-1,3.2); c('out',340,352,575,460,-1,3.2)
 HN=2.6
 c('living',691,112,803,347,0,H); c('living',803,287,828,347,0,HN)
-c('balcony',697,40,803,83,0,H); c('balcony',714,83,803,108,0,H); c('balcony',714,108,803,112,0,2.42); c('balcony',697,38,806,40,1.05,H)
+c('balcony',697,32,803,83,0,H); c('balcony',714,83,803,108,0,H); c('balcony',714,108,803,112,0,2.42); c('balcony',697,30,806,32,1.05,H)
 c('master',351,119,463,271,0,2.7); c('bed2',471,91,574,223,0,2.7); c('bed3',582,91,684,223,0,2.7)
 c('corridor',467,227,691,271,0,HC); c('corridor',463,229,467,269,0,DH); c('corridor',531,223,571,227,0,DH); c('corridor',584,223,624,227,0,DH)
 c('corridor',501,271,532,275,0,DH); c('corridor',614,271,652,275,0,DH); c('master',418,271,458,275,0,DH)
 c('mbath',351,275,463,348,0,HC); c('bath2',471,275,535,348,0,HC); c('bath2',535,307,575,348,0,HC)
 c('kitchen',582,275,680,347,0,HC); c('kitchen',582,347,657,407,0,HC); c('kitchen',680,277,691,316,1.05,2.2)
-c('wc',586,410,657,443,0,HC); c('kitchen',621,407,652,410,0,DH); c('hs',669,359,720,443,0,HC); c('kitchen',657,364,669,394,0,DH)
+c('wc',586,410,657,443,0,HC); c('kitchen',621,407,652,410,0,DH); c('hs',669,359,724,455,0,HC); c('kitchen',657,364,669,394,0,DH)
 c('master',351,115,463,119,.06,2.5); c('bed2',471,87,574,91,.06,2.5); c('bed3',582,87,684,91,.06,2.5)
 c('bath2',498,348,528,352,1.15,2.15); c('mbath',425,348,460,352,2.12,2.36); c('kitchen',575,383,582,405,.95,2.2)
 def smat(r,ax,s,p):
@@ -237,7 +237,7 @@ with room('kitchen'):
     frame('p_white','art2',676,312,.9,.24,.2,-90,10); bottle(670,281,.9,'p_green',.8,'p_black'); lathe('p_wood',[(0,.901),(.1,.902),(.12,.93),(0,.92)],24,(X(668),Y(283),0),col=False)
     for x,y in((630,290),(630,330),(620,370),(620,395)): spot(x,y,HC,.9,col=W)
 # ---------------- household shelter: white walls and walnut shelves
-with room('hs'):
+with room('hs'), off(4,6):
     B('wbuilt',700,361,720,442,0,.86,.003); B('quartz_top',699.5,361,720,442,.86,.89,.003)
     for z in(1.25,1.65,2.05):
         B('walnut',704,361,720,442,z,z+.03,.003)
@@ -248,7 +248,7 @@ with room('balcony'):
     for x in(714,803): B('winf',x-1,107.6,x+1,112.4,0,2.42,.003)
     B('winf',713,107.6,803.5,112.4,2.34,2.42,.003); B('winf',757,108.4,760,111.6,0,2.35,.003); B('blackm',713,107.8,803.5,112.2,0,.012,.002,col=False)
     B('glass',714,109.2,757.5,109.5,.02,2.34,0,skip='-x+x-z+z',col=False)
-    B('glass',697,38.8,806,39.2,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('blackm',697,38.2,806,39.8,1.0,1.045,.004); B('white',697,36.5,806,41,0,.09,.003)
+    B('glass',697,30.8,806,31.2,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('blackm',697,30.2,806,31.8,1.0,1.045,.004); B('white',697,28.5,806,33,0,.09,.003)
     curtain(X(715),Y(115.5),X(802),Y(115.5),.1,2.72,'sheer',seed=9) if 0 else None
     for x0 in(720,760):
         with xf(T(X(x0+8),Y(64))@Rz(10 if x0<740 else -10)):
@@ -262,6 +262,6 @@ with room('balcony'):
 D_=(.78,.9,1.0)
 for x0,x1,y in((352,462,116),(472,573,94),(583,683,94)): area(((X(x0)+X(x1))/2,Y(y),1.25),(0,-1,0),(1,0,0),(x1-x0)/S,2.4,1.,D_,True)
 area((X(750),Y(42),1.45),(0,-1,0),(1,0,0),2.5,2.5,1.5,D_,True); area((X(513),Y(346),1.65),(0,1,0),(1,0,0),.65,1.,.6,D_,True); area((X(442),Y(346),2.24),(0,1,0),(1,0,0),.8,.2,.4,D_,True); area((X(580),Y(394),1.6),(1,0,0),(0,1,0),.5,1.2,.6,D_,True)
-RC=dict(living=(691,112,828,347),balcony=(697,40,803,112),corridor=(463,227,691,271),master=(351,119,463,275),bed2=(471,91,574,227),bed3=(582,91,684,227),mbath=(351,275,463,348),bath2=(471,275,575,348),kitchen=(582,271,691,410),wc=(586,410,657,443),hs=(669,359,720,443))
+RC=dict(living=(691,112,828,347),balcony=(697,30,806,112),corridor=(463,227,691,271),master=(351,119,463,275),bed2=(471,91,574,227),bed3=(582,91,684,227),mbath=(351,275,463,348),bath2=(471,275,575,348),kitchen=(582,271,691,410),wc=(586,410,657,443),hs=(669,359,724,455))
 PC=dict(living=(745,200),balcony=(750,80),corridor=(575,249),master=(410,180),bed2=(520,190),bed3=(620,190),mbath=(410,310),bath2=(505,320),kitchen=(630,320),wc=(620,425),hs=(690,400))
-GRID=(12.8,10.6); SPAN=16.; START=(745,240)
+GRID=(13.2,11.); SPAN=16.4; START=(745,240)
