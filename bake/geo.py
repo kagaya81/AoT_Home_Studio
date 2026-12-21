@@ -76,7 +76,7 @@ def patch(P,mat,N=None,uv=None,lm=None,flip=False,col=True,dens=1.,rm=None):
         if GRAIN.get(mat)=='z' and ax!=2: uv=uv[...,::-1]
         if GRAIN.get(mat)=='y' and ax==2: uv=uv[...,::-1]
         uv=uv/np.array(t)
-    PATCH.append(dict(P=W,N=nrm(NW),uv=np.asarray(uv,float),lm=lm*dens,mat=mat,room=rm or ROOM[-1],col=col))
+    PATCH.append(dict(P=W,N=nrm(NW),uv=np.asarray(uv,float),lm=lm*dens,mat=mat,room=rm or ROOM[-1],col=col,loose=bool(MODE) and MODE[-1]=='l'))
 def box(mat,x0,y0,z0,x1,y1,z1,r=.004,skip='',k=2,fit=None,uvf=None,**kw):
     lo=np.minimum((x0,y0,z0),(x1,y1,z1)).astype(float); hi=np.maximum((x0,y0,z0),(x1,y1,z1)).astype(float)
     r=min(r,(hi-lo).min()*.49); 

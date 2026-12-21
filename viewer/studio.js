@@ -3,7 +3,7 @@
 // 5 cm grid, door openings, wardrobe fronts, other furniture and access to every room.
 // Coordinates: three.js world metres, x east, z south (plan y down), y up. Rotation in degrees, clockwise on the plan.
 import * as THREE from 'three/webgpu';
-import { color, pmremTexture, texture, uniform } from 'three/tsl';
+import { attribute, color, pmremTexture, texture, uv } from 'three/tsl';
 
 // ---------- catalogue: type, name, group, width, depth, height (m), colour, shape, lift (m)
 const CAT = [
@@ -85,7 +85,7 @@ export function initStudio(ctx) {
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && Array.isArray(o.items)) st = load(o); } catch { }
   for (const i of st.items) seq = Math.max(seq, +String(i.id).replace(/\D/g, '') + 1 || seq);
   function ok(i) { return i && Number.isFinite(+i.x) && Number.isFinite(+i.z) && +i.w > 0 && +i.d > 0 && +i.h >= 0; }
-  function clean(i) { const id = String(i.id || '').replace(/[^\w-]/g, '').slice(0, 24); return { id: id || 'i' + seq++, type: String(i.type || 'box').slice(0, 24), shape: SHAPES[i.shape] || ['sectional', 'stool', 'bench', 'bunk', 'crib', 'office'].includes(i.shape) ? i.shape : BYTYPE[i.type]?.[7] || 'box', name: String(i.name || 'Item').slice(0, 80), w: +i.w, d: +i.d, h: +i.h, x: +i.x, z: +i.z, rot: norm(+i.rot || 0), lift: Math.max(0, +i.lift || 0), color: /^#[0-9a-f]{6}$/i.test(i.color) ? i.color : '#bbb2a4', price: i.price === '' || i.price == null || !Number.isFinite(+i.price) ? null : +i.price, url: safeURL(i.url || '') }; }
+  function clean(i) { const id = String(i.id || '').replace(/[^\w-]/g, '').slice(0, 24); return { id: id || 'i' + seq++, type: String(i.type || 'box').slice(0, 24), model: /^[\w-]{1,32}$/.test(i.model) ? i.model : null, shape: SHAPES[i.shape] || ['sectional', 'stool', 'bench', 'bunk', 'crib', 'office'].includes(i.shape) ? i.shape : BYTYPE[i.type]?.[7] || 'box', name: String(i.name || 'Item').slice(0, 80), w: +i.w, d: +i.d, h: +i.h, x: +i.x, z: +i.z, rot: norm(+i.rot || 0), lift: Math.max(0, +i.lift || 0), color: /^#[0-9a-f]{6}$/i.test(i.color) ? i.color : '#bbb2a4', price: i.price === '' || i.price == null || !Number.isFinite(+i.price) ? null : +i.price, url: safeURL(i.url || '') }; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { } };
   const snap = () => { past.push(JSON.stringify(st)); if (past.length > 80) past.shift(); future = []; };
   function commit() { ver++; save(); refresh(); }
@@ -106,12 +106,16 @@ export function initStudio(ctx) {
   const reachCache = new Map();
   function reach(skip, extra) { // rooms reachable from the entrance, leaving out one piece or adding a trial one
     const key = ver + '|' + (skip || ''); if (!extra && reachCache.has(key)) return reachCache.get(key); if (reachCache.size > 40) reachCache.clear();
-    const free = baseNav.slice(); for (const i of extra ? [...st.items, extra] : st.items) if (i.id !== skip && blocks(i)) for (const c of cells(i, .14)) if (c >= 0) free[c] = 0;
-    const seen = new Uint8Array(W * H), q = [], s0 = nearestFree(free, START[0], START[1]); if (s0 >= 0) { seen[s0] = 1; q.push(s0); }
-    while (q.length) { const c = q.pop(), x = c % W; for (const n of [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, c - W, c + W]) if (n >= 0 && n < W * H && free[n] && !seen[n]) { seen[n] = 1; q.push(n); } }
+    let free = walkable(skip); if (extra && blocks(extra)) { free = free.slice(); for (const c of cells(extra, .14)) if (c >= 0) free[c] = 0; }
+    const seen = new Uint8Array(W * H), q = new Int32Array(W * H); let top = 0; const s0 = nearestFree(free, START[0], START[1]); if (s0 >= 0) { seen[s0] = 1; q[top++] = s0; }
+    while (top) { const c = q[--top], x = c % W; if (x > 0 && free[c - 1] && !seen[c - 1]) { seen[c - 1] = 1; q[top++] = c - 1; } if (x < W - 1 && free[c + 1] && !seen[c + 1]) { seen[c + 1] = 1; q[top++] = c + 1; } if (c >= W && free[c - W] && !seen[c - W]) { seen[c - W] = 1; q[top++] = c - W; } if (c + W < W * H && free[c + W] && !seen[c + W]) { seen[c + W] = 1; q[top++] = c + W; } }
     const rooms = new Set(); for (const [k, L] of Object.entries(AREAS)) for (const [a, b, c, d] of L) { for (let x = a + CS / 2; x < c && !rooms.has(k); x += CS) for (let z = b + CS / 2; z < d; z += CS) { const n = cellOf(x, z); if (n >= 0 && seen[n]) { rooms.add(k); break; } } }
     if (!extra) reachCache.set(key, rooms); return rooms;
   }
+  const gridCache = new Map();   // per version of the design: walkable floor and solid cells, leaving out one piece
+  function walkable(skip) { const k = 'w' + ver + '|' + (skip || ''); if (!gridCache.has(k)) { if (gridCache.size > 20) gridCache.clear(); const f = baseNav.slice(); for (const i of st.items) if (i.id !== skip && blocks(i)) for (const c of cells(i, .14)) if (c >= 0) f[c] = 0; gridCache.set(k, f); } return gridCache.get(k); }
+  function solidGrid(skip) { const k = 's' + ver + '|' + (skip || ''); if (!gridCache.has(k)) { if (gridCache.size > 20) gridCache.clear(); const g = new Uint8Array(W * H); for (let c = 0; c < W * H; c++) g[c] = !inside[c] || fix[c] ? 1 : 0; for (const i of st.items) if (i.id !== skip && blocks(i)) for (const c of cells(i)) if (c >= 0) g[c] = 1; gridCache.set(k, g); } return gridCache.get(k); }
+  function fastRay(g, x, z, dx, dz, max) { for (let t = 0; t <= max; t += .025) { const c = cellOf(x + dx * t, z + dz * t); if (c < 0 || g[c]) return t; } return max; }
   function nearestFree(free, x, z) { const c = cellOf(x, z); if (c >= 0 && free[c]) return c; for (let r = 1; r < 30; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const n = c + di + dj * W; if (n >= 0 && n < W * H && free[n]) return n; } return -1; }
   const blocks = i => !LOW_WALK.has(i.shape) && (i.lift || 0) < .5;
 
@@ -140,18 +144,18 @@ export function initStudio(ctx) {
   function bestSpot(spec, r) {
     if (!AREAS[r]) return null; const [a, b, c, d] = roomBox(r), [ca, cb, cc, cd] = bigRect(r), cx = (ca + cc) / 2, cz = (cb + cd) / 2, wallish = WALLISH.has(spec.shape), out = [];
     if (spec.shape === 'tv') for (const k of st.items.filter(o => o.type === 'console' && roomAt(o.x, o.z) === r)) { const t = { ...spec, x: k.x - Math.sin(rad(k.rot)) * (-k.d / 2 + .12), z: k.z + Math.cos(rad(k.rot)) * (-k.d / 2 + .12), rot: k.rot, lift: k.h }; if (!check(t, true).errors.length) return t; }
-    const rots = [0, 90, 180, 270];
+    const rots = [0, 90, 180, 270], G = solidGrid(spec.id);
     for (const rot of rots) {
       const t = { ...spec, rot, x: 0, z: 0 }, P = corners(t), ex = Math.max(...P.map(p => Math.abs(p[0]))), ez = Math.max(...P.map(p => Math.abs(p[1])));
       for (let x = a + ex + .01; x <= c - ex; x += .1) for (let z = b + ez + .01; z <= d - ez; z += .1) {
         const q = { ...t, x, z }; if (roomAt(x, z) !== r) continue; let score = Math.hypot(x - cx, z - cz) * .15;
-        if (wallish) { const bx = Math.sin(rad(rot)), bz = -Math.cos(rad(rot)); score += ray(x + bx * (spec.d / 2 + .005), z + bz * (spec.d / 2 + .005), bx, bz, 1, q.id) * 4 + (ray(x - bx * (spec.d / 2 + .005), z - bz * (spec.d / 2 + .005), -bx, -bz, 3, q.id) < .7 ? 2 : 0); }
+        if (wallish) { const bx = Math.sin(rad(rot)), bz = -Math.cos(rad(rot)); score += fastRay(G, x + bx * (spec.d / 2 + .01), z + bz * (spec.d / 2 + .01), bx, bz, 1) * 4 + (fastRay(G, x - bx * (spec.d / 2 + .01), z - bz * (spec.d / 2 + .01), -bx, -bz, .7) < .7 ? 2 : 0); }
         out.push([score, q]);
       }
     }
     out.sort((p, q) => p[0] - q[0]); let caution = null;
     const now = reach(), cuts = q => blocks(q) && [...now].some(r => !reach(null, q).has(r)); let tries = 0;
-    for (const [, c] of out.slice(0, 900)) { const q = snapWall(c), f = check(q, true); if (f.errors.length) continue; if (tries++ > 60) break; if (cuts(q)) continue; if (!f.warnings.length) return q; caution ??= q; }
+    for (const [, c] of out.slice(0, 900)) { const q = snapWall(c), f = check(q, true); if (f.errors.length) continue; if (tries++ > 160) break; if (cuts(q)) continue; if (!f.warnings.length) return q; caution ??= q; }
     return caution;
   }
   function snapWall(i) { // slide flush against anything within 6 cm, for square-on pieces
@@ -166,12 +170,47 @@ export function initStudio(ctx) {
   // ---------- 3D furniture
   const group = new THREE.Group(); group.name = 'studio'; scene.add(group);
   const matCache = new Map();
+  // ---------- show-flat pieces: index, geometry on demand, materials lit by the room's reflections and baked contact shading
+  let CATI = {}, CATM = {}; const CATP = fetch('cat/index.json').then(r => r.ok ? r.json() : null).then(j => { if (j) { CATM = j.mats; for (const e of j.pieces) { const big = e.parts.reduce((a, b) => b.v > a.v ? b : a); CATI[e.id] = { ...e, color: CATM[big.m]?.col || '#bbb2a4', shape: shapeOf(e.id) }; } } }).catch(() => { });
+  function shapeOf(id) { for (const [re, s] of [[/^(sofa|banquette|armchair|lounge)/, 'sofa'], [/^(bed|loft)/, 'bed'], [/^(chair|tub)/, 'chair'], [/^stool/, 'stool'], [/^(dining-round|coffee-round|side|pouf)/, 'round'], [/^(dining|coffee|bistro|foosball)/, 'table'], [/^(desk|console)/, 'desk'], [/^(sideboard|cabinet|shelf|tall|night|bar)/, 'cabinet'], [/^(plant|tree|planter)/, 'plant'], [/^bench/, 'bench']]) if (re.test(id)) return s; return 'box'; }
+  const fromPiece = (id, extra = {}) => { const e = CATI[id]; return { type: 'piece', model: id, name: e.name, w: e.w, d: e.d, h: e.h, color: e.color, shape: e.shape, lift: 0, ...extra }; };
+  const texCache = new Map(), TL = new THREE.TextureLoader();
+  const tex = (url, srgb) => { if (!texCache.has(url)) { const t = TL.load(url, () => ctx.dirty()); t.flipY = false; t.wrapS = t.wrapT = srgb ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; else t.generateMipmaps = false, t.minFilter = THREE.LinearFilter; t.anisotropy = 4; texCache.set(url, t); } return texCache.get(url); };
+  const geoCache = new Map();
+  function loadModel(id) {
+    if (!geoCache.has(id)) geoCache.set(id, fetch(`cat/${id}.bin`).then(r => { if (!r.ok) throw new Error(id); return r.arrayBuffer(); }).then(buf => CATI[id].parts.map(p => {
+      let o = p.o; const Q = new Uint16Array(buf, o, p.v * 4); o += p.v * 8; const N = new Int8Array(buf, o, p.v * 4); o += p.v * 4; const U = new Float32Array(buf, o, p.v * 2); o += p.v * 8; const L = new Uint16Array(buf, o, p.v * 2); o += p.v * 4;
+      const I = p.w === 2 ? new Uint16Array(buf, o, p.i) : new Uint32Array(buf, o, p.i), e = CATI[id], k = e.span / 65535, a = new Float32Array(p.v * 3), n = new Float32Array(p.v * 3), l = new Float32Array(p.v * 2);
+      for (let v = 0; v < p.v; v++) { for (let c = 0; c < 3; c++) { a[v * 3 + c] = e.lo[c] + Q[v * 4 + c] * k; n[v * 3 + c] = N[v * 4 + c] / 127; } l[v * 2] = L[v * 2] / 65534; l[v * 2 + 1] = L[v * 2 + 1] / 65534; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U.slice(), 2)); g.setAttribute('uv1', new THREE.BufferAttribute(l, 2)); g.setIndex(new THREE.BufferAttribute(I.slice(), 1)); g.computeBoundingSphere();
+      return { g, m: p.m, ao: p.ao };
+    })));
+    return geoCache.get(id);
+  }
+  function pieceMat(name, r, ao) {
+    const k = 'p|' + name + '|' + r + '|' + ao; if (matCache.has(k)) return matCache.get(k); const d = CATM[name] || { col: '#bbbbbb' }; let m;
+    if (d.emis) { m = new THREE.MeshBasicNodeMaterial(); m.colorNode = color(d.col).mul(Math.min(d.emis, 3)); }
+    else {
+      m = new THREE.MeshStandardNodeMaterial({ roughness: d.mirror ? .04 : d.glass ? .05 : d.rough ?? .6, metalness: d.mirror ? 1 : d.metal || 0, side: d.dbl || d.glass ? THREE.DoubleSide : THREE.FrontSide });
+      m.colorNode = d.tex ? texture(tex(`t/${d.tex}.webp`, true), uv()).rgb.mul(color(d.col)) : color(d.col);
+      if (d.glass) { m.transparent = true; m.opacity = .3; m.depthWrite = false; }
+      if (probeT[r]) m.envNode = pmremTexture(probeT[r]);
+      if (ao) m.aoNode = texture(tex('cat/ao.webp', false), attribute('uv1')).r;
+    }
+    matCache.set(k, m); return m;
+  }
   function mat(hex, r, rough = .72, metal = 0) { const k = hex + r + rough + metal; if (matCache.has(k)) return matCache.get(k); const m = new THREE.MeshStandardNodeMaterial({ color: hex, roughness: rough, metalness: metal }); if (probeT[r]) m.envNode = pmremTexture(probeT[r]); matCache.set(k, m); return m; }
   const shade = (hex, f) => { const c = new THREE.Color(hex); c.offsetHSL(0, 0, f); return '#' + c.getHexString(); };
   const shTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), d = g.createImageData(64, 64); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = Math.max(0, Math.abs(x - 31.5) / 32 * 1.25 - .25), v = Math.max(0, Math.abs(y - 31.5) / 32 * 1.25 - .25), a = Math.max(0, 1 - Math.hypot(u, v) * 1.6); d.data.set([255 * a * a, 0, 0, 255], (y * 64 + x) * 4); } g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t; })();
   const shMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); shMat.colorNode = color(0x000000); shMat.opacityNode = texture(shTex).r.mul(.42);
   const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 28), SPH = new THREE.IcosahedronGeometry(1, 2), PLANE = new THREE.PlaneGeometry(1, 1);
   function build(i, r) {
+    if (i.model && CATI[i.model]) {
+      const g = new THREE.Group(), e = CATI[i.model], inner = new THREE.Group(); inner.scale.set(i.w / e.w, Math.max(i.h, .01) / Math.max(e.h, .01), i.d / e.d); g.add(inner);
+      loadModel(i.model).then(parts => { for (const p of parts) { const o = new THREE.Mesh(p.g, pieceMat(p.m, r, p.ao)); o.userData.sid = i.id; if (CATM[p.m]?.glass) o.renderOrder = 3; inner.add(o); } ctx.dirty(); }).catch(() => { });
+      const s = new THREE.Mesh(PLANE, shMat); s.rotation.x = -Math.PI / 2; s.scale.set(i.w + .25, i.d + .25, 1); s.position.y = .004; s.renderOrder = 1; g.add(s);
+      g.position.set(i.x, i.lift || 0, i.z); g.rotation.y = -rad(i.rot); g.traverse(o => { o.userData.sid = i.id; }); return g;
+    }
     const g = new THREE.Group(), M = mat(i.color, r), L = mat(shade(i.color, .1), r, .85), D = mat('#3a302a', r, .5), Wt = mat('#efebe4', r, .9), K = mat('#1c1d1f', r, .3, .2), w = i.w, d = i.d, h = i.h;
     const bx = (m, sx, sy, sz, x, y, z, ry = 0) => { const o = new THREE.Mesh(BOX, m); o.scale.set(Math.max(sx, .002), Math.max(sy, .002), Math.max(sz, .002)); o.position.set(x, y + sy / 2, z); o.rotation.y = ry; g.add(o); return o; };
     const cy = (m, rr, hh, x, y, z) => { const o = new THREE.Mesh(CYL, m); o.scale.set(rr, hh, rr); o.position.set(x, y + hh / 2, z); g.add(o); return o; };
@@ -220,7 +259,7 @@ export function initStudio(ctx) {
   const built = new Map(); let box3 = null;
   function sync3D() {
     const keep = new Set();
-    for (const i of st.items) { const r = roomAt(i.x, i.z) || 'living', k = JSON.stringify([i.shape, i.w, i.d, i.h, i.color, i.lift, r]); keep.add(i.id); let b = built.get(i.id); if (!b || b.k !== k) { if (b) group.remove(b.g); b = { k, g: build(i, r) }; built.set(i.id, b); group.add(b.g); } b.g.position.set(i.x, i.lift || 0, i.z); b.g.rotation.y = -rad(i.rot); }
+    for (const i of st.items) { const r = roomAt(i.x, i.z) || 'living', k = JSON.stringify([i.model && CATI[i.model] ? i.model : i.shape, i.w, i.d, i.h, i.color, i.lift, r]); keep.add(i.id); let b = built.get(i.id); if (!b || b.k !== k) { if (b) group.remove(b.g); b = { k, g: build(i, r) }; built.set(i.id, b); group.add(b.g); } b.g.position.set(i.x, i.lift || 0, i.z); b.g.rotation.y = -rad(i.rot); }
     for (const [id, b] of built) if (!keep.has(id)) { group.remove(b.g); built.delete(id); }
     if (box3) { group.remove(box3); box3 = null; } const s = item(sel);
     if (s && design) { const f = check(s, true), e = new THREE.LineSegments(new THREE.EdgesGeometry(BOX), new THREE.LineBasicNodeMaterial({ color: f.level === 'bad' ? 0xd04a3a : f.level === 'warn' ? 0xe0a03a : 0xe0653a, depthTest: false, transparent: true })); e.scale.set(s.w + .02, Math.max(s.h, .02) + .02, s.d + .02); e.position.set(s.x, (s.lift || 0) + Math.max(s.h, .02) / 2, s.z); e.rotation.y = -rad(s.rot); e.renderOrder = 9; box3 = e; group.add(e); }
@@ -341,12 +380,15 @@ export function initStudio(ctx) {
   function setTab(t) { tab = t; for (const b of root.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t); for (const p of root.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== t; }
   root.querySelector('.tabs').addEventListener('click', e => { const t = e.target.dataset.tab; if (t) { setTab(t); refresh(); } });
   function renderCat() {
-    const q = $('#sq').value.trim().toLowerCase(), groups = {};
+    const q = $('#sq').value.trim().toLowerCase(), groups = {}, pg = {};
+    for (const e of Object.values(CATI)) if (!q || (e.name + ' ' + e.group).toLowerCase().includes(q)) (pg[e.group] ||= []).push(e);
+    const pieces = Object.entries(pg).map(([g, L]) => `<h4>${esc(g)}</h4><div class="cards pics">${L.map(e => `<button data-piece="${esc(e.id)}"><img src="cat/${esc(e.id)}.webp" alt="" loading="lazy" width="64" height="64"><span>${esc(e.name)}<small>${cm(e.w)} × ${cm(e.d)} × ${cm(e.h)}</small></span></button>`).join('')}</div>`).join('');
     for (const c of CAT) if (!q || (c[1] + ' ' + c[2]).toLowerCase().includes(q)) (groups[c[2]] ||= []).push(c);
-    $('#scat').innerHTML = Object.entries(groups).map(([g, L]) => `<h4>${g}</h4><div class="cards">${L.map(c => `<button data-add="${c[0]}"><i style="background:${c[6]}"></i><span>${esc(c[1])}<small>${cm(c[3])} × ${cm(c[4])} × ${cm(c[5])}</small></span></button>`).join('')}</div>`).join('') || '<p class="note">Nothing matches. Add your own piece below.</p>';
+    const basic = Object.entries(groups).map(([g, L]) => `<h4>${g}</h4><div class="cards">${L.map(c => `<button data-add="${c[0]}"><i style="background:${c[6]}"></i><span>${esc(c[1])}<small>${cm(c[3])} × ${cm(c[4])} × ${cm(c[5])}</small></span></button>`).join('')}</div>`).join('');
+    $('#scat').innerHTML = (pieces ? `<p class="kicker">From the show flats</p>${pieces}` : '') + (basic ? `<p class="kicker">Simple shapes, any size</p>${basic}` : '') || '<p class="note">Nothing matches. Add your own piece below.</p>';
   }
-  $('#sq').addEventListener('input', renderCat);
-  $('#scat').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) { const i = add(fromCat(b.dataset.add)); flash(i); } });
+  $('#sq').addEventListener('input', renderCat); CATP.then(renderCat);
+  $('#scat').addEventListener('click', e => { const b = e.target.closest('[data-add],[data-piece]'); if (!b) return; const i = add(b.dataset.piece ? fromPiece(b.dataset.piece) : fromCat(b.dataset.add)); flash(i); });
   function flash(i) { const f = check(i); $('#stip').textContent = f.level === 'bad' ? `No clear spot for ${i.name} in ${name(target)}. It is placed in the middle: move it, or try another room.` : `${i.name} placed in ${name(roomAt(i.x, i.z) || target)}. Drag to move it; R rotates, Delete removes.`; }
 
   function renderInspector() {
@@ -358,17 +400,17 @@ export function initStudio(ctx) {
       <div class="row3"><label>W cm<input id="iw" type="number" min="1" value="${cm(i.w)}"></label><label>D cm<input id="id" type="number" min="1" value="${cm(i.d)}"></label><label>H cm<input id="ih" type="number" min="0" value="${cm(i.h)}"></label></div>
       <div class="row2"><label>Raised cm<input id="ilift" type="number" min="0" value="${cm(i.lift || 0)}"></label><label>Rotation °<input id="irot" type="number" value="${i.rot}"></label></div>
       <div class="btns"><button data-r="-15">↶ 15°</button><button data-r="15">↷ 15°</button><button data-r="90">Turn 90°</button></div>
-      <div class="row2"><label>Colour<input id="icol" type="color" value="${i.color}"></label><label>Price S$<input id="iprice" type="number" min="0" value="${i.price ?? ''}"></label></div>
+      <div class="row2">${i.model ? `<p class="note">Show-flat piece from ${esc((CATI[i.model]?.from || '').toUpperCase())}. Changing the size stretches it.</p>` : `<label>Colour<input id="icol" type="color" value="${i.color}"></label>`}<label>Price S$<input id="iprice" type="number" min="0" value="${i.price ?? ''}"></label></div>
       <label>Product page<input id="iurl" type="url" value="${esc(i.url)}" placeholder="https://"></label>${i.url ? `<a class="ext" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open product page ↗</a>` : ''}
       <label>Room<select id="iroom">${Object.keys(AREAS).filter(k => AREAS[k].length).map(k => `<option value="${k}"${k === r ? ' selected' : ''}>${esc(name(k))}</option>`).join('')}</select></label>
       <div class="btns"><button id="ibest">Find best spot</button><button id="ilook">Show in 3D</button></div>
       <div class="btns"><button id="idup">Duplicate</button><button id="idel" class="danger">Delete</button></div>
-      <p class="note">Shapes are simple stand-ins at the size you give, not the maker's model. Measure on site before you buy.</p>`;
+      <p class="note">${i.model ? 'Shown as the show-flat piece at the size you give.' : 'Shapes are simple stand-ins at the size you give, not the maker\'s model.'} Measure on site before you buy.</p>`;
     const num = (id, k, s = .01) => P.querySelector(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 0) mutate(i => { i[k] = k === 'rot' ? norm(v) : Math.max(k === 'lift' || k === 'h' ? 0 : .02, v * s); }); else renderInspector(); });
     num('#iw', 'w'); num('#id', 'd'); num('#ih', 'h'); num('#ilift', 'lift'); num('#irot', 'rot', 1);
     P.querySelector('#iname').addEventListener('change', e => mutate(i => { i.name = e.target.value.trim() || i.name; }));
-    P.querySelector('#icol').addEventListener('input', e => { const i = item(sel); i.color = e.target.value; sync3D(); drawItems(); });
-    P.querySelector('#icol').addEventListener('change', e => mutate(i => { i.color = e.target.value; }, false));
+    P.querySelector('#icol')?.addEventListener('input', e => { const i = item(sel); i.color = e.target.value; sync3D(); drawItems(); });
+    P.querySelector('#icol')?.addEventListener('change', e => mutate(i => { i.color = e.target.value; }, false));
     P.querySelector('#iprice').addEventListener('change', e => mutate(i => { i.price = e.target.value === '' ? null : +e.target.value; }));
     P.querySelector('#iurl').addEventListener('change', e => mutate(i => { i.url = safeURL(e.target.value.trim()); }));
     P.querySelector('#iroom').addEventListener('change', e => { const r = e.target.value, p = bestSpot(i, r); mutate(i => { if (p) Object.assign(i, p); else { const [a, b, c, d] = bigRect(r); i.x = (a + c) / 2; i.z = (b + d) / 2; } }); });
@@ -399,27 +441,29 @@ export function initStudio(ctx) {
   const rel = (a, u, v, dr = 0) => { const c = Math.cos(rad(a.rot)), s = Math.sin(rad(a.rot)); return { x: a.x + u * c - v * s, z: a.z + u * s + v * c, rot: norm(a.rot + dr) }; };
   const fits = i => !check(i, true).errors.length;
   function put(t, r, at) { // place next to something if that fits, otherwise the best free spot in the room
-    const i = clean({ ...fromCat(t), id: 'i' + seq++, x: 0, z: 0 });
+    const i = clean({ ...(CATI[t] ? fromPiece(t) : fromCat(t)), id: 'i' + seq++, x: 0, z: 0 });
     for (const p of at || []) { Object.assign(i, p); if (roomAt(i.x, i.z) === r && fits(i)) { st.items.push(i); return i; } }
     const p = bestSpot(i, r); if (!p || check(p, true).errors.length) return null; Object.assign(i, p); st.items.push(i); return i;
   }
-  function starter() {
+  async function starter() {
+    await CATP; const pick = (id, alt) => CATI[id] ? id : alt;
     if (st.items.length && !confirm('Add a suggested layout on top of what is placed?')) return;
+    $('#stip').textContent = 'Placing furniture…'; document.body.style.cursor = 'progress'; await new Promise(r => setTimeout(r, 40)); document.body.style.cursor = '';
     snap(); const n0 = st.items.length, has = r => AREAS[r] && AREAS[r].length;
     if (has('living')) {
       const tv = put('console', 'living');
       if (tv) { put('tv55', 'living', [{ ...rel(tv, 0, -tv.d / 2 + .12), lift: tv.h }]);
-        const sofa = put('sofa3', 'living', [3.1, 3, 2.9, 2.8, 2.7, 2.6, 2.5, 2.4, 2.3, 2.2, 2.1].map(v => rel(tv, 0, v, 180)));
-        if (sofa) { const gap = Math.hypot(sofa.x - tv.x, sofa.z - tv.z), mid = (tv.d / 2 + gap - sofa.d / 2) / 2; put('coffee', 'living', [rel(tv, 0, mid), rel(tv, 0, mid + .1)]); } }
-      else put('sofa3', 'living');
-      const dr = has('dining') ? 'dining' : 'living', tb = put('dining4', dr);
-      if (tb) for (const [u, v, a] of [[-.35, -1, 0], [.35, -1, 0], [-.35, 1, 180], [.35, 1, 180]]) put('chair', dr, [rel(tb, u, v * (tb.d / 2 + .12), a), rel(tb, u, v * (tb.d / 2 + .06), a)]);
+        const sofa = put(pick('sofa-cream', 'sofa3'), 'living', [3.1, 3, 2.9, 2.8, 2.7, 2.6, 2.5, 2.4, 2.3, 2.2, 2.1].map(v => rel(tv, 0, v, 180)));
+        if (sofa) { const gap = Math.hypot(sofa.x - tv.x, sofa.z - tv.z), mid = (tv.d / 2 + gap - sofa.d / 2) / 2; put(pick('coffee-oval', 'coffee'), 'living', [rel(tv, 0, mid), rel(tv, 0, mid + .1)]); } }
+      else put(pick('sofa-cream', 'sofa3'), 'living');
+      const dr = has('dining') ? 'dining' : 'living', tb = put(pick('dining-glass', 'dining4'), dr);
+      if (tb) for (const [u, v, a] of [[-.35, -1, 0], [.35, -1, 0], [-.35, 1, 180], [.35, 1, 180]]) put(pick('chair-white', 'chair'), dr, [rel(tb, u, v * (tb.d / 2 + .12), a), rel(tb, u, v * (tb.d / 2 + .06), a)]);
     }
-    for (const r of ['master', 'jmaster']) if (has(r)) { const b = put('queen', r); if (b) for (const s of [-1, 1]) put('night', r, [rel(b, s * (b.w / 2 + .25), -b.d / 2 + .21), rel(b, s * (b.w / 2 + .27), -b.d / 2 + .21)]); }
-    for (const r of ['bed2', 'bed3', 'bed4', 'bed5']) if (has(r)) { put('ssingle', r); const d = put('desk', r); if (d) put('office', r, [rel(d, 0, d.d / 2 + .1, 180), rel(d, 0, d.d / 2, 180)]); }
+    for (const r of ['master', 'jmaster']) if (has(r)) { const b = put(pick('bed-queen', 'queen'), r); if (b) for (const s of [-1, 1]) put(pick('side-white', 'night'), r, [rel(b, s * (b.w / 2 + .25), -b.d / 2 + .21), rel(b, s * (b.w / 2 + .27), -b.d / 2 + .21)]); }
+    for (const r of ['bed2', 'bed3', 'bed4', 'bed5']) if (has(r)) { put(pick('bed-double', 'ssingle'), r); const d = put(pick('desk-walnut', 'desk'), r); if (d) put(pick('chair-mustard', 'office'), r, [rel(d, 0, d.d / 2 + .1, 180), rel(d, 0, d.d / 2, 180)]); }
     if (has('study')) { const d = put('desk', 'study'); if (d) put('office', 'study', [rel(d, 0, d.d / 2 + .1, 180)]); }
     if (has('kitchen')) put('fridge', 'kitchen');
-    if (has('balcony')) { const t = put('otable', 'balcony'); if (t) for (const s of [-1, 1]) put('ochair', 'balcony', [rel(t, s * .62, 0, s * 90), rel(t, 0, s * .62, s > 0 ? 180 : 0)]); }
+    if (has('balcony') && CATI.bistro) put('bistro', 'balcony'); else if (has('balcony')) { const t = put('otable', 'balcony'); if (t) for (const s of [-1, 1]) put('ochair', 'balcony', [rel(t, s * .62, 0, s * 90), rel(t, 0, s * .62, s > 0 ? 180 : 0)]); }
     sel = null; commit(); setTab('list'); refresh(); $('#stip').textContent = `Placed ${st.items.length - n0} pieces where they fit. Move or swap anything; Undo takes the whole layout away.`;
   }
 

@@ -21,7 +21,7 @@ To bake the old furnished showflat versions, set `SHOWFLAT=1` before `export.py`
 
 Press Design in the top bar to plan furniture. The screen splits into a floor plan, the 3D view and a side panel.
 
-- Add: a catalogue of common pieces with real sizes, or your own piece. Paste the size text from a product page (for example `W210 x D88 x H83 cm`) and it reads the width, depth and height.
+- Add: 56 pieces from the show flats (sofas, beds, dining tables, chairs, desks, storage, plants), shown in 3D as the real models, plus simple shapes at any size, or your own piece. Paste the size text from a product page (for example `W210 x D88 x H83 cm`) and it reads the width, depth and height.
 - Drag pieces on the plan or in the 3D view. Drag the round handle to rotate, or press R. Arrow keys nudge by 1 cm (Shift for 10 cm), Delete removes, Ctrl+Z undoes. Pieces snap flush to nearby walls; hold Alt to stop that.
 - Fit checks use the unit's own model: walls, built-in fittings (wardrobes, kitchen, bathrooms), other furniture, door openings, 55 cm in front of wardrobe doors, and whether every room can still be reached from the entrance.
 - Measure shows clear widths across the floor under the pointer.
@@ -29,7 +29,7 @@ Press Design in the top bar to plan furniture. The screen splits into a floor pl
 - List: everything placed, by room, with prices you enter. Copy it or download a CSV.
 - Finishes: wall paint per room and a floor tone, previewed on the baked lighting.
 
-Designs are saved in the browser, per unit. Export a design to a file to keep it or open it elsewhere. Furniture is shown as simple shapes at the sizes given, not the maker's model.
+Designs are saved in the browser, per unit. Export a design to a file to keep it or open it elsewhere. Show-flat pieces stretch if you change their size; simple shapes and your own pieces are drawn as plain stand-ins.
 
 Open a unit straight in Design mode with `?design=1`, for example `index.html?design=1#d1`.
 
@@ -88,6 +88,16 @@ Set `UNIT` to `c1`, `c2p`, `c3s`, `c4s`, `d1`, `d2f`, `d3f`, `d4p` or `e1`, then
     cd ../viewer && npm run build
 
 The full bake takes 10 to 15 minutes per unit on four CPU cores.
+
+### Furniture catalogue for Design mode
+
+The show-flat pieces in Design mode are cut out of the furnished scenes:
+
+    for u in d1 c1 c2p c3s c4s d2f d3f d4p e1; do SHOWFLAT=1 UNIT=$u python catalog_extract.py; done
+    python catalog_build.py sheet.png     # picks, names and turns the pieces; sheet.png shows them all
+    python catalog_ao.py 64               # bakes contact shading, writes viewer/pub/cat/
+
+`catalog_build.py` holds the list of chosen pieces (`PICK`). Its numbers refer to the order of unique pieces found by `catalog_extract.py`, so check `sheet.png` after changing any scene.
 
 ### Bake on an NVIDIA graphics card
 
