@@ -49,7 +49,7 @@ def setup(spp,b=4):
     return s
 def sign():
     cu=bpy.data.curves.new('t','FONT'); cu.body='GOOD\n  VIBES'; cu.size=.115; cu.extrude=.009; cu.bevel_depth=.0; cu.space_line=.85; cu.resolution_u=3
-    o=bpy.data.objects.new('t',cu); bpy.context.scene.collection.objects.link(o); o.matrix_world=Matrix.Translation((X(449.2),Y(135),1.55))@Matrix(((0,0,1,0),(1,0,0,0),(0,1,0,0),(0,0,0,1)))
+    o=bpy.data.objects.new('t',cu); bpy.context.scene.collection.objects.link(o); dx,dy={'d1':(5,3)}.get(__import__('os').environ.get('UNIT'),(0,0)); o.matrix_world=Matrix.Translation((X(449.2+dx),Y(135+dy),1.55))@Matrix(((0,0,1,0),(1,0,0,0),(0,1,0,0),(0,0,0,1)))
     bpy.context.view_layer.update(); me=o.to_mesh(); me.calc_loop_triangles(); w=np.array(o.matrix_world); v=np.array([x.co[:] for x in me.vertices])@w[:3,:3].T+w[:3,3]; t=np.array([x.vertices[:] for x in me.loop_triangles]); bpy.data.objects.remove(o); return v,t
 VIEWS=dict(living=((745,330,1.5),(690,130,1.15)),living2=((735,170,1.5),(700,330,1.1)),balcony=((760,180,1.5),(710,80,1.1)),master=((425,262,1.55),(360,150,1.0)),master2=((340,135,1.55),(440,255,1.0)),bed2=((535,222,1.55),(460,130,.95)),bed3=((566,225,1.55),(640,130,1.)),bed4=((536,295,1.55),(465,375,.9)),kitchen=((752,384,1.55),(640,455,1.0)),mbath=((415,292,1.5),(395,350,1.0)),bath2=((612,292,1.5),(570,345,1.0)),hs=((772,400,1.5),(820,460,1.)),corridor=((655,260,1.5),(440,262,1.3)),entry=((832,345,1.5),(690,250,1.2)),bed2b=((462,126,1.5),(545,225,1.1)),wc=((618,397,1.5),(655,372,.8)))
 def cam(v,fov=78):
