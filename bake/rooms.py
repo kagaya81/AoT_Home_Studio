@@ -1,6 +1,7 @@
 # room modules: coordinates are D1 plan pixels; wrap in off(dx,dy) to place them elsewhere
 from kit import *
 
+@loosef
 def sofa():
     with room('living'):
         # sofa
@@ -13,6 +14,7 @@ def sofa():
             for y in(sy0+4,sy1-4): cyl('blackm',X(x),Y(y),0,.14,.011,10)
         for y,m,w,rz in((163,'sofa',.5,97),(177,'burg',.44,80),(189,'cush_stripe',.5,97),(206,'sofa',.5,86),(219,'burg',.44,102),(170,'sofa',.48,88)):
             front={'burg':680.5,'cush_stripe':681,'sofa':677}[m]; cush(m,X(front),Y(y),.45+w*.47,w,w,.17,rz,-18 if 1 else 0,col=False)
+@loosef
 def bar_shelves():
     with room('living'):
         # bar shelves in panel + table
@@ -24,6 +26,7 @@ def bar_shelves():
         r_=np.random.default_rng(5)
         for k in range(3):
             for i in range(9): a=i/9*6.28; tube('p_gold',spline([(X(671),Y(309+k*5),1.825),(X(671)+.02*np.cos(a),Y(309+k*5)+.03*np.sin(a),1.9),(X(671)+.05*np.cos(a),Y(309+k*5)+.07*np.sin(a),1.96+.05*r_.random())],4),.004,5,col=False)
+@loosef
 def bar_table():
     with room('living'):
         pts=[]; 
@@ -35,6 +38,7 @@ def bar_table():
         for i in range(9): a=i*2.4; lathe('p_brown',[(0,.948),(.022,.955),(.026,.968),(.018,.98),(0,.984)],10,(X(690)+.07*np.cos(a)*(i/9+.2),Y(312)+.07*np.sin(a)*(i/9+.2),0),col=False)
         lathe('p_navy',[(0,1.0),(.06,1.0),(.11,1.07),(.1,1.14),(.05,1.18),(.05,1.2)],24,(X(672),Y(348),-.065),col=False)
         stool(716,309,-78); stool(715,336,-100)
+@loosef
 def feature_wall():
     with room('living'):
         # feature wall: marble niches between curved plaster pilasters
@@ -59,6 +63,7 @@ def feature_wall():
         for i,(h,mm) in enumerate(((.2,'p_cream'),(.23,'p_teal'),(.18,'p_red'),(.22,'p_grey'))): B(mm,778,253+i*1.4,784,254.2+i*1.4,.48,.48+h,.002,col=False)
         vase('p_black',xo,237,.48,1.2,2); vase('p_white',xo,196,1.385,1.,1); blobs('p_navy',(X(xo),Y(214),1.38),[(0,0,.09,.09,1),(0,.05,.19,.05,1)])
         for i,m_ in enumerate(('p_cream','p_grey','p_brown')): B(m_,777.5,178-i*.4,783.5,187-9+6,.45+i*.03,.478+i*.03,.002,col=False)
+@loosef
 def bed2():
     with room('bed2'):
         uvr=lambda u,v:np.stack([u,v],-1)
@@ -98,6 +103,7 @@ def bed2():
         ball(543,197,1.192); ball(543,219,1.192,.115,'p_red'); shoe(543,199,.812,'p_white','p_orange'); shoe(543,221,.812,'p_cream','p_black'); shoe(543,199,1.572,'p_white','p_yel'); shoe(543,221,.432,'p_white','p_teal'); shoe(543,199,.432,'p_grey','p_red'); shoe(543,221,1.572,'p_black','p_white')
         ward(448,211,500,235); spot(466,140,2.7,.85); spot(466,185,2.7,.85); spot(520,150,2.7,.8); spot(520,210,2.7,.8)
     ac('bed2',509,226.5,544,235,2.3,'-y')
+@loosef
 def bed3():
     with room('bed3'):
         B('rug_bed3',563,112,655,206,.001,.014,.004,fit='+z',skip='-z')
@@ -128,6 +134,7 @@ def bed3():
         cyl('rust',X(643),Y(198),.0,.44,.17,28,b=.03)
         ward(605,210.5,657,235); B('ward',604.4,210.3,605.1,235,0,2.45,.001); B('winf',604.4,210,605.1,210.3,0,2.45,.001); spot(580,140,2.7,.8); spot(580,205,2.7,.8); spot(640,140,2.7,.85); spot(640,180,2.7,.85)
     ac('bed3',562,226.5,597,235,2.3,'-y')
+@fixed
 def mbath():
     with room('mbath'):
         vanity(404.5,335,439.8,357,'S','mbath'); B('mirror',405,346.6,439.8,346.9,1.15,2.1,0,skip='-y-x+x-z+z',col=False); B('cabup',405,347,440,357,1.15,2.1,.002); B('ledw',406,351,439,352,1.142,1.149,0,col=False); area((X(422),Y(351),1.14),(0,.1,-1),(1,0,0),.8,.04,.8,(1,.85,.68))
@@ -137,6 +144,7 @@ def mbath():
         shower(345,285.2,0 if 0 else 180) if 0 else shower(346,335,0); B('fluff',398,296,432,322,.001,.03,.012,skip='-z'); soap(436,353,.835); soap(432.5,354,.835,.8); lathe('p_yel',[(0,.836),(.03,.836),(.04,.85),(0,.86)],14,(X(408),Y(352),0),col=False); 
         with xf(T(X(369),Y(343),.72)@Ry(90)): cyl('p_white',0,0,0,.1,.05,20,col=False)
         for x,y in((345,308),(395,312),(424,322),(424,296)): spot(x,y,HC,1.15)
+@fixed
 def bath2():
     with room('bath2'):
         vanity(557.2,287,576.5,321,'W','bath2'); B('mirror',565.5,287,565.8,343,1.3,2.15,0,skip='-x-y+y-z+z',col=False); B('cabup',557.2,287,565.4,343,1.3,2.15,.002); B('cabup',557.2,321,565.4,343,1.04,1.07,.002); B('ledw',561,288,562,342,1.292,1.299,0,col=False); area((X(561.5),Y(315),1.29),(.1,0,-1),(0,1,0),1.2,.04,.9,(1,.85,.68))
@@ -144,6 +152,7 @@ def bath2():
         soap(561.5,326,1.07); soap(561.5,330,1.07); cyl('p_red',X(561.5),Y(337),1.07,1.13,.03,18); cyl('p_red',X(561.5),Y(340.5),1.07,1.13,.03,18); soap(560.5,316,.835); soap(562.5,313,.835,.8); B('p_teal',562,316,565,319,.835,.9,.003,col=False)
         B('glass',620.8,321.3,621.1,357,.02,2.1,0,skip='+x-y+y-z+z'); B('floor_tile',620.2,321,621.8,357,0,.03,.002); B('chrome',620.5,356.2,621.5,357,0,2.1,.001); shower(641,321.2,180); B('fluff',580,300,606,322,.001,.03,.012,skip='-z')
         for x,y in((600,300),(590,340),(640,340)): spot(x,y,HC,1.35)
+@loosef
 def hs():
     with room('hs'):
         B('walnut',793,449,826,468,0,.62,.003); B('walnut',808,392,826,449,0,.62,.003) if 0 else None
@@ -157,6 +166,7 @@ def hs():
         lathe('p_black',[(0,0),(.12,0),(.125,.04),(.125,.8),(.13,.85),(.11,.85),(0,.8)],24,(X(815),Y(440),0)); 
         for i in range(4): a=i*1.7; p=np.array([X(815)+.05*np.cos(a),Y(440)+.05*np.sin(a),.8]); tube('steel',[p,p+[.02*np.cos(a),.02*np.sin(a),.28]],.006,6); blobs('p_black' if i%2 else 'steel',tuple(p+[.03*np.cos(a),.02,.28]),[(0,0,.02,.04,.7)])
         box('p_grey',X(806),Y(428),.03,X(822),Y(414),.62,.04,k=3); spot(786,428,2.6,6,col=(1,.86,.7))
+@fixed
 def wc():
     with room('wc'):
         toilet(661,382,90); B('tile_beige',657.5,367,661,397,0,1.15,.003) if 0 else None
@@ -164,16 +174,19 @@ def wc():
         tube('steel',spline([(X(640.5),Y(367.5),1.0),(X(641),Y(369),.72),(X(643.5),Y(369),1.1),(X(642),Y(368.6),1.68)],10),.007,7,col=False); tube('chrome',[(X(642),Y(365.8),1.2),(X(642),Y(365.8),1.8)],.009,8,col=False)
         with xf(T(X(642),Y(368.5),1.72)@Rx(60)): cyl('chrome',0,0,0,.03,.05,18,col=False)
         spot(630,382,HC,1.5)
+@fixed
 def wc_window():
     with room('wc'):
         for y in(371,391): B('winf',600.2,y-.8,603.4,y+.8,1.58,2.22,.003)
         for z in(1.6,2.2): B('winf',600.2,371,603.4,391,z-.02,z+.02,.003)
         B('frost',600.8,371,601.2,391,1.6,2.2,0,skip='-x-z+z-y+y',col=False)
+@fixed
 def yard_window():
     with room('kitchen'):
         for y in(406,423,441): B('white',599.5,y-.8,602.6,y+.8,.95,2.2,.003)
         for z in(.95,2.2): B('white',599.5,406,602.6,441,z-.02,z+.02,.003)
         B('blind',603.6,404.5,604.0,442.5,.95,2.28,0,col=False); B('white',603.3,404,605.4,443,2.28,2.36,.005,col=False); B('white',603.4,404.5,604.3,442.5,.93,.95,.003,col=False)
+@loosef
 def balcony_set():
     with room('balcony'):
         # planter + bench
@@ -196,6 +209,7 @@ def balcony_set():
             lathe('p_pot',[(0,.747),(.1,.747),(.135,.757),(.137,.761),(.1,.753),(0,.752)],28,(X(x),Y(y),0),col=False); lathe('p_navy',[(0,.758),(.06,.758),(.098,.768),(.1,.771),(.06,.763),(0,.762)],28,(X(x),Y(y),0),col=False)
         lathe('p_pot',[(0,.746),(.05,.746),(.1,.80),(.105,.85),(.075,.905),(.06,.91),(.055,.9)],28,(X(723),Y(82),0),col=False); leaves('leafo',(X(723),Y(82),1.02),120,.15,.07,21,.8); leaves('p_yel',(X(723),Y(82),1.03),26,.15,.045,22,.8)
         for a in range(5): tube('steel',[(X(720)+a*.018,Y(101),.750),(X(722)+a*.018,Y(106),.752)],.003,5,col=False)
+@loosef
 def balcony_shelves():
     with room('balcony'):
         # hanging shelves east
@@ -203,6 +217,7 @@ def balcony_shelves():
         for y0,y1,z in((74,98,1.62),(88,112,1.4),(70,90,1.18),(100,130,1.12),(84,108,.92),(108,130,.80)): B('blackm',775.5,y0,784.5,y1,z,z+.012,.002)
         pass
         vase('p_black',780,82,1.632,1.2,1); vase('p_green',780,93,1.412,1.,0); vase('p_green',780,101,1.412,.9,0); vase('p_lime',780,107,1.132,1.1,0); vase('p_lime',780,117,1.132,1.,0); vase('p_amber',780,77,1.192,1.3,0); vase('p_smoke',780,96,.932,1.2,2); vase('p_green',780,118,.812,1.2,2); vase('p_amber',780,88,.932,.8,0)
+@loosef
 def bed4(dy=0):
     with room('bed4'):
         B('rug_bed4',470,313,547,391+dy,.001,.014,.004,fit='+z',skip='-z'); blob('taupefab',(X(448),Y(384+dy),.1),(X(451.4),Y(319),1.0),.02,n=6,skip='-x'); B('led',448.3,320,448.8,383+dy,1.002,1.007,0,col=False); area((X(449.2),Y(351),1.02),(.3,0,1),(0,1,0),1.45,.03,.7)
@@ -224,6 +239,7 @@ def bed4(dy=0):
             cyl('taupefab',X(528),Y(322),0,.44,.17,28,b=.03) if 0 else None
         spot(466,350,2.7,.9); spot(466,325,2.7,.7); spot(522,345,2.7,.8); spot(526,300,2.7,.7)
     ac('bed4',509,285,544,293.5,2.3,'+y')
+@loosef
 def master(d=0):
     with room('master'):
         fluted('master',328,133-d,254,[26,26,18,18],2.45,None,2.6,1,1.0)
@@ -254,10 +270,12 @@ def master(d=0):
         frame('p_black','art2',436,170,.726,.2,.2,-90,10); vase('p_smoke',436,190,.726,1.1,2); vase('p_gold',436,160,1.746,.9,1); books(436,180,1.746,[('p_grey',.03),('p_teal',.025)],.2,.13,90)
         ward(328,257,392,281); ac('master',399,272,436,281,2.3,'-y')
         for x,y in((346,150),(346,215),(398,150),(398,215),(418,260)): spot(x,y,2.7,.9)
+@loosef
 def corridor():
     with room('corridor'):
         for x in(470,527,580,636): spot(x,260,HC,1.5)
         B('frame',624,280.2,658,281.2,.02,2.2,.002,col=False); B('p_white',549.5,280.4,553,281,1.32,1.42,.003,col=False); B('p_blue',550.2,280.2,552.3,280.5,1.35,1.4,.001,col=False); B('p_white',603,239.8,606,240.5,1.15,1.24,.003,col=False)
+@fixed
 def entrance():
     with room('living'): # entrance door leaf + handle
         B('frame',841.5,317,843.5,369,0,2.16,.003); tube('bronze',[(X(839.6),Y(363),.95),(X(839.6),Y(363),1.15)],.011); B('p_black',840.6,361.4,841.6,364.6,.9,1.2,.006); 

@@ -23,6 +23,20 @@ mat('art1','art1',rough=.6); mat('art2','art2',rough=.6); mat('relief',col='#efe
 mat('dark',col='#2b2624',rough=.4); mat('umber',col='#3a241d',rough=.35); mat('fluff','fluff',rough=1,tile=.5,spec=.1); mat('towel','weave',col='#f2efe9',rough=.95,tile=.12,spec=.1)
 mat('wicker','weave',col='#b98d55',rough=.8,tile=.05); mat('soil',col='#3a2c22',rough=.95)
 mat('winf',col='#2e2b2b',rough=.4)
+# bare-shell finishes: plain white paint, vinyl plank floor
+mat('wallw',col='#f3f1ed',rough=.85,spec=.3); mat('vinyl','vinyl',rough=.4,tile=(1.5,1.44)); mat('vinylY','vinyl',rough=.4,tile=(1.5,1.44),grain='y')
+WET={'mbath','bath2','wc','jbath','kitchen','yard','dry','hs','shelter'}
+def finish(r,ax,s,p,m):
+    """developer finishes: white walls and vinyl floors in the dry rooms; tiles stay in kitchens, bathrooms, yard and balcony"""
+    if not BARE: return m
+    if ax==2 and s>0:
+        if p[2]>.02: return m                                   # sills and ledges
+        if r in WET or r=='balcony': return m if not (m.startswith('rug') or M[m].get('tex') in('oak','greyoak','paleoak','creamwood','walnut')) else 'floor_tile'
+        return 'vinylY' if GRAIN.get(m)=='y' else 'vinyl'
+    if ax==2: return m if r in WET else 'ceil'
+    if r in WET and M[m].get('tex') in('stone','tile_beige','floor_tile','travertine','marble','marble2','quartz'): return m
+    if M[m].get('tex') in('stone','tile_beige','floor_tile') or m in('kstone','splash','tileK'): return m
+    return 'wallw'
 # no-lightmap
 mat('bronze',col='#8a6b4a',rough=.3,metal=1,lm=False); mat('brass',col='#c39a58',rough=.22,metal=1,lm=False); mat('blackm',col='#1d1c1d',rough=.4,metal=.3,lm=False); mat('chrome',col='#d9dadb',rough=.08,metal=1,lm=False); mat('steel',col='#a9a9a8',rough=.28,metal=1,lm=False)
 mat('flute',col='#a5937f',rough=.26,metal=1,lm=False,flute=1); mat('mirror',col='#e8ecee',rough=.0,metal=1,lm=False,mirror=1); mat('mirt',col='#9a9189',rough=.03,metal=1,lm=False,mirror=1)
@@ -35,12 +49,15 @@ for k,c in P_.items(): mat(k,col=c,rough=.08,lm=False,glass=.62)
 for k,c,r in (('p_white','#eeebe5',.5),('p_black','#1b1b1c',.35),('p_navy','#1e2c3a',.25),('p_red','#9c2a1e',.4),('p_yel','#d9a428',.5),('p_brown','#4a2c1d',.25),('p_orange','#c35a24',.6),('p_cream','#dccfb8',.6),('p_teal','#2f6a6b',.5),('p_grey','#8d8b88',.5),('p_gold','#b48b3e',.28),('p_wood','#8c5d38',.5),('p_pot','#5b4f4a',.7)): mat(k,col=c,rough=r,lm=False,metal=1 if k=='p_gold' else 0)
 def wp(p): return tuple(p) if len(XF)==1 else tuple((XF[-1]@np.r_[p,1.])[:3])
 def wd(n): return n if len(XF)==1 else tuple(XF[-1][:3,:3]@np.array(n,float))
+@fixed
 def spot(x,y,z,p=1.,vis=True,col=(1,.80,.585),ang=72):
     x,y=X(x),Y(y); LIGHTS.append(dict(t='spot',p=wp((x,y,z-.02)),w=p,c=col,a=ang))
     if vis:
         with room(ROOM[-1]):
             lathe('white',[(.034,z-.001),(.036,z-.008),(.047,z-.008),(.05,z-.0005)][::-1],20,(x,y,0),col=False); lathe('lamp',[(0,z-.0035),(.035,z-.0035)],16,(x,y,0),col=False)
-def area(c,n,u,su,sv,w,col=(1,.76,.52),day=False): LIGHTS.append(dict(t='area',p=wp(c),n=wd(n),u=wd(u),su=su,sv=sv,w=w,c=col,day=day))
+def area(c,n,u,su,sv,w,col=(1,.76,.52),day=False):
+    if dropping(): return
+    LIGHTS.append(dict(t='area',p=wp(c),n=wd(n),u=wd(u),su=su,sv=sv,w=w,c=col,day=day))
 H=2.8; HC=2.4; DH=2.14   # ceiling heights: living, dropped, door head
 def shell(C,smat,uvs):
     """turns carved room boxes (pixels of the plan) into walls, floors, ceilings and skirting"""
@@ -57,7 +74,7 @@ def shell(C,smat,uvs):
                 for (u,v) in zip(*np.where((empty!='')&(empty!='out')&(solid==''))):
                     p=np.zeros(3); p[ax]=ca[i]; p[o[0]]=(cu[u]+cu[u+1])/2; p[o[1]]=(cv[v]+cv[v+1])/2
                     sg=s if ax!=1 else -s
-                    ml[u,v]=empty[u,v]+'|'+smat(empty[u,v],ax,sg,p)
+                    ml[u,v]=empty[u,v]+'|'+finish(empty[u,v],ax,sg,p,smat(empty[u,v],ax,sg,p))
                 done=ml==''
                 for u in range(ml.shape[0]):
                     for v in range(ml.shape[1]):
@@ -73,23 +90,27 @@ def shell(C,smat,uvs):
                         if (r,m) in uvs: uv=uvs[r,m](px(P[...,0]),py(P[...,1]))
                         patch(P,m,N,uv=uv,rm=r,dens=1.0)
                         z0=min(P[...,2].flat); L=max(np.ptp(P[...,0]),np.ptp(P[...,1]))
-                        if ax<2 and z0<.001 and m in('linen','paint','plaster','striated') and r not in('balcony','kitchen','hs') and L>.15: # skirting
+                        if ax<2 and z0<.001 and m in('linen','paint','plaster','striated','wallw') and r not in('balcony','kitchen','hs') and L>.15: # skirting
                             q=P.copy(); n=N[0,0]; a=q[...,:2].reshape(-1,2).min(0); b=q[...,:2].reshape(-1,2).max(0); b2=b+np.abs(n[:2])*0
                             e0=a+np.minimum(n[:2]*.01,0); e1=b+np.maximum(n[:2]*.01,0)
                             with room(r): box('frameH',e0[0],e0[1],0,e1[0],e1[1],.07,0.002,skip='-z',col=False)
+@fixed
 def door(r,x0,y0,x1,y1,h=DH,w=2.3,o=.6,m=('frame','frameH')):
     with room(r):
         if abs(x1-x0)>abs(y1-y0): # runs along x
             B(m[0],x0-.2,y0-o,x0+w,y1+o,0,h,.003,skip='-z'); B(m[0],x1-w,y0-o,x1+.2,y1+o,0,h,.003,skip='-z'); B(m[1],x0-.2,y0-o-.05,x1+.2,y1+o+.05,h-w/S,h+.012,.003)
         else:
             B(m[0],x0-o,y0-.2,x1+o,y0+w,0,h,.003,skip='-z'); B(m[0],x0-o,y1-w,x1+o,y1+.2,0,h,.003,skip='-z'); B(m[1],x0-o-.05,y0-.2,x1+o+.05,y1+.2,h-w/S,h+.012,.003)
+@fixed
 def window(r,x0,x1,y,z0,z1,mull,tr=.85,s=1,fm='winf'):
     with room(r):
         for x in [x0]+mull+[x1]: w=2.0 if x in mull else 1.4; B(fm,x-w/2,y-1.2,x+w/2,y+1.2,z0,z1,.003)
         for z in [z0,z1]+([tr] if tr else []): B(fm,x0,y-1.,x1,y+1.,z-.028,z+.028,.003)
         B('glass',x0,y-.1,x1,y+.1,z0,z1,0,skip='-x+x-z+z'+('+y' if s>0 else '-y'),col=False)
+@loosef
 def pel(r,x0,x1,ya,yb): # curtain pelmet
     with room(r): B('ceil',x0,ya,x1,yb,2.5,2.7,.002,skip='+z-x+x',col=False)
+@loosef
 def cur(r,x0,x1,y,m='sheer',z1=2.6,sd=0):
     with room(r):
         curtain(X(x0),Y(y),X(x1),Y(y),.015,z1,m,seed=sd)
@@ -126,10 +147,12 @@ def shoe(x,y,z,m1,m2,rz=180):
             patch(np.array(P),m1,col=False); patch(np.array([np.c_[xs_,wv*s_*1.08,np.full(14,z_)] for s_,z_ in((1,0),(1,.026),(-1,.026),(-1,0))]),'p_white',col=False); 
             patch(np.array([np.c_[xs_[8:],wv[8:]*np.cos(a)*1.02,.024+hh[8:]*np.sin(a)**.6*1.03] for a in np.linspace(0,np.pi,9)]),m2,col=False); patch(np.array([np.c_[xs_[:4],wv[:4]*np.cos(a)*1.02,.024+hh[:4]*np.sin(a)**.6*1.02] for a in np.linspace(0,np.pi,9)]),m2,col=False)
 def rs(x0,x1,z): slab('walnut',rrect(X(x0),Y(468),X(x1),Y(451),.19,7),z,z+.035,.004)
+@fixed
 def ac(r,x0,y0,x1,y1,z=2.44,face='+x'):
     with room(r):
         box('white',X(x0),Y(y0),z,X(x1),Y(y1),z+.27,.03,k=4,col=False); a={'+x':(x1-2.5,y0+1,x1+.1,y1-1),'-x':(x0-.1,y0+1,x0+2.5,y1-1),'-y':(x0+1,min(y0,y1)-.1,x1-1,min(y0,y1)+2.5),'+y':(x0+1,max(y0,y1)-2.5,x1-1,max(y0,y1)+.1)}[face]
         B('p_black',*a,z-.002,z+.022,.002,col=False); B('p_grey',*a,z+.03,z+.034,.001,col=False)
+@fixed
 def toilet(x,y,rz,h=.40,tow=False):
     with xf(T(X(x),Y(y))@Rz(rz)): # faces +y local, wall at y=0
         def ol(w,l): return [(w*np.cos(a),.17+(l if np.sin(a)>0 else .17)*np.sin(a)) for a in np.linspace(0,2*np.pi,36,endpoint=False)]
@@ -138,9 +161,11 @@ def toilet(x,y,rz,h=.40,tow=False):
         P=np.array(P).transpose(1,0,2); P=np.concatenate([P,P[:1]]); patch(P,'ceramic'); slab('ceramic',ol(.183,.375),h,h+.035,.012); slab('ceramic',ol(.183,.375),h+.037,h+.055,.01)
         if tow:
             for i in range(3): blob('towel',(-.14+.01*i,.12,h+.056+i*.045),(.14-.01*i,.38,h+.1+i*.045),.02,n=4,col=False)
+@loosef
 def bedset(x0,y0,x1,y1,h=.50,base='dark',head=1):
     B(base,x0+2,y0+1.2,x1-2.5,y1-1.2,.08,.22,.006); blob('bed',(X(x0),Y(y1),.2),(X(x1),Y(y0),h-.03),.05,n=8)
     xa,xb=min(X(x0),X(x1)),max(X(x0),X(x1)); blob('bed',(xa+(.5 if x0<x1 and head>0 else .02),Y(y1)-.03,.24),(xb+(.03 if head>0 else -.5),Y(y0)+.03,h+.035),.06,n=22,puff=.02,wr=.004)
+@fixed
 def ward(x0,y0,x1,y1,n=2,z=2.42,face=-1):
     yb=y1 if face<0 else y0; B('ward',x0,y0+.8 if face<0 else y0,x1,y1 if face<0 else y1-.8,0,z,.002)
     for i in range(n): a=x0+(x1-x0)*i/n; b=x0+(x1-x0)*(i+1)/n; d=.5*(i%2); (B('ward',a+.1,y0-.4+d,b-.1,y0+.8,.03,z-.02,.002) if face<0 else B('ward',a+.1,y1-.8,b-.1,y1+.4-d,.03,z-.02,.002))
@@ -156,12 +181,14 @@ def ribbed(m,x,y0,y1,z0,z1,n,t=2.6,axis='z',face=1):
     for i in range(n):
         if axis=='z': a=z0+(z1-z0)*i/n; b=z0+(z1-z0)*(i+1)/n; blob(m,(min(X(x),X(x+t*face)),Y(y1),a),(max(X(x),X(x+t*face)),Y(y0),b),min(.03,(b-a)*.45),n=4,skip='-x' if face>0 else '+x')
         else: a=y0+(y1-y0)*i/n; b=y0+(y1-y0)*(i+1)/n; blob(m,(min(X(x),X(x+t*face)),Y(b),z0),(max(X(x),X(x+t*face)),Y(a),z1),.02,n=4,skip='-x' if face>0 else '+x')
+@loosef
 def pillows(L):
     for m_,x,y,z,w,h,t,rz,tl in L: cush(m_,X(x),Y(y),z,w,h,t,rz,tl,col=False)
 def table_lamp(x,y,z,k=0):
     if k==0: lathe('p_black',[(0,z),(.05,z),(.05,z+.012),(.018,z+.02),(.018,z+.11),(.05,z+.12),(0,z+.125)],22,(X(x),Y(y),0),col=False); th=np.linspace(.35,np.pi,12); lathe('p_blue',[(.1*np.sin(a)*(1.15),z+.17+-.06*np.cos(a)) for a in th][::1],26,(X(x),Y(y),0),crease=200,col=False); lathe('lamp',[(.026*np.sin(a),z+.155-.026*np.cos(a)) for a in np.linspace(0,np.pi,9)],14,(X(x),Y(y),0),crease=200,col=False)
     else: lathe('p_navy',[(0,z),(.075,z),(.08,z+.02),(.07,z+.12),(.05,z+.14),(0,z+.14)],26,(X(x),Y(y),0),col=False); lathe('glass',[(.05,z+.14),(.1,z+.18),(.115,z+.26),(.11,z+.34)],30,(X(x),Y(y),0),col=False); lathe('lamp',[(.042*np.sin(a),z+.21-.05*np.cos(a)) for a in np.linspace(0,np.pi,11)],16,(X(x),Y(y),0),crease=200,col=False)
     LIGHTS.append(dict(t='pt',p=wp((X(x),Y(y),z+.24)),w=.5,c=(1,.72,.45)))
+@fixed
 def vanity(x0,y0,x1,y1,wall,r):
     """cabinet + top + basin ; wall: 'S' or 'W'"""
     B('cabup',x0,y0,x1,y1,.42,.80,.003); 
@@ -173,10 +200,12 @@ def vanity(x0,y0,x1,y1,wall,r):
     if wall=='S': slab('p_white',rrect(X(cx)-.185,Y(cy_)-.125,X(cx)+.185,Y(cy_)+.125,.05,4),.842,.8425,0,col=False,under=False); tube('chrome',spline([(X(cx),Y(y1-2.4),.835),(X(cx),Y(y1-2.6),.93),(X(cx),Y(cy_+1),.95)],6),.013,9)
     else: slab('p_white',rrect(X(cx)-.125,Y(cy_)-.185,X(cx)+.125,Y(cy_)+.185,.05,4),.842,.8425,0,col=False,under=False); tube('chrome',spline([(X(x0+2.4),Y(cy_),.835),(X(x0+2.6),Y(cy_),.93),(X(cx-1),Y(cy_),.95)],6),.013,9)
 def soap(x,y,z,s=1.): lathe('p_brown',[(0,z),(.03*s,z),(.032*s,z+.01),(.032*s,z+.11*s),(.012*s,z+.135*s),(.012*s,z+.15*s),(0,z+.15*s)],18,(X(x),Y(y),0),col=False); lathe('p_cream',[(.0325*s,z+.03*s),(.0325*s,z+.09*s)],18,(X(x),Y(y),0),col=False); tube('p_black',[(X(x),Y(y),z+.15*s),(X(x),Y(y),z+.18*s),(X(x)+.03,Y(y)+.01,z+.18*s)],.004,6,col=False)
+@fixed
 def shower(x,y,n,up=1.9):
     with xf(T(X(x),Y(y))@Rz(n)): # wall plane y=0, faces -y
         tube('chrome',[(0,-.035,1.0),(0,-.035,up)],.01,10); tube('steel',spline([(.04,-.04,1.02),(.10,-.07,.62),(.14,-.08,1.0),(.03,-.07,up-.18)],8),.007,7); box('chrome',-.12,-.06,.98,.12,-.0,1.03,.012,k=3)
         with xf(T(0,-.09,up-.14)@Rx(-55)): cyl('chrome',0,0,0,.028,.055,20)
+@loosef
 def fluted(r,x,ya,yb,cols,z1=2.45,rail=.93,t=3.4,face=1,z0=0,m='flute'):
     """bronze framed reeded glass wall along y on plane x"""
     with room(r):
@@ -198,6 +227,7 @@ def niche(xb,ya,yb,shelves,dp=9.5):
     B('plaster',xb-dp,ya,xb,yb,0,.10,.003); area((X(xb-4.5),(Y(ya)+Y(yb))/2,2.4),(.15,0,-1),(0,1,0),(yb-ya)/S*.8,.05,.8)
     for z in shelves:
         B('bronze',xb-dp+1.2,ya,xb,yb,z,z+.03,.004); B('led',xb-.9,ya+3,xb-.5,yb-3,z-.004,z-.0005,0,col=False); B('ledw',xb-dp+1.9,ya+3,xb-dp+2.2,yb-3,z-.003,z-.0005,0,col=False); area((X(xb-1.2),(Y(ya)+Y(yb))/2,z-.01),(-.1,0,-1),(0,1,0),(yb-ya)/S*.75,.03,.45)
+@fixed
 def washer():
     cy=443.5
     # washer

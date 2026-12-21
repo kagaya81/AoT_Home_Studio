@@ -11,6 +11,33 @@ def off(dx,dy):
     OFF[0]+=dx; OFF[1]+=dy; yield; OFF[0]-=dx; OFF[1]-=dy
 PATCH=[]; ROOM=['living']; XF=[np.eye(4)]
 LIGHTS=[]
+# Bare shell: furniture and decor are built inside loose(); built-ins (wardrobes, kitchen, bathrooms, doors,
+# windows, aircon, ceiling lights) are @fixed and survive inside it. SHOWFLAT=1 rebuilds the furnished showflat.
+import os,functools
+BARE=os.environ.get('SHOWFLAT')!='1'; MODE=[]
+def dropping(): return BARE and bool(MODE) and MODE[-1]=='l'
+@contextmanager
+def loose():
+    MODE.append('l')
+    try: yield
+    finally: MODE.pop()
+@contextmanager
+def keep():
+    MODE.append('k')
+    try: yield
+    finally: MODE.pop()
+def loose_begin(): MODE.append('l')     # for long inline runs of furniture inside a room block
+def loose_end(): MODE.pop()
+def fixed(f):
+    @functools.wraps(f)
+    def g(*a,**k):
+        with keep(): return f(*a,**k)
+    return g
+def loosef(f):
+    @functools.wraps(f)
+    def g(*a,**k):
+        with loose(): return f(*a,**k)
+    return g
 @contextmanager
 def room(r): ROOM.append(r); yield; ROOM.pop()
 @contextmanager
@@ -23,6 +50,7 @@ def nrm(v): return v/(np.linalg.norm(v,axis=-1,keepdims=True)+1e-12)
 NOLM=set(); TILE={}; GRAIN={}
 def patch(P,mat,N=None,uv=None,lm=None,flip=False,col=True,dens=1.,rm=None):
     """P: m x n x 3 grid. normals follow du x dv"""
+    if dropping() and mat!='ward': return   # wardrobe carcasses are always built in
     P=np.asarray(P,float)
     auto=N is None
     if auto:
@@ -137,6 +165,7 @@ def blob(mat,lo,hi,r,n=10,puff=0,ax=2,skip='',wr=0.,**kw):
                 if wr: w=wr*(np.sin(q[...,o[0]]*23+np.sin(q[...,o[1]]*9)*2)*np.sin(q[...,o[1]]*17+1)+.6*np.sin(q[...,o[0]]*9+q[...,o[1]]*31))
                 q=q.copy(); q[...,ax]+=h*g*(puff+w)
             patch(q,mat,nn if not puff else None,flip=(s==0),**kw)
+@loosef
 def curtain(x0,y0,x1,y1,z0,z1,mat='sheer',pl=.11,amp=.035,seed=0,**kw):
     L=np.hypot(x1-x0,y1-y0); n=max(8,int(L/pl*10)); s=np.linspace(0,1,n+1); r=np.random.default_rng(seed); d=np.array([(x1-x0)/L,(y1-y0)/L]); nn=np.array([-d[1],d[0]])
     ph=s*L/pl*2*np.pi+.8*np.sin(s*L*2.1+seed)+.5*np.sin(s*L*5.3+2*seed); zz=np.linspace(0,1,5); P=[]

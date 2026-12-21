@@ -139,7 +139,7 @@ with room('balcony'):
     B('glass',392,130.2,489.5,130.6,.02,2.34,0,skip='-x+x-z+z',col=False)
     B('glass',392,39.8,606,40.2,.08,1.0,0,skip='-x+x-z+z-y'); B('blackm',392,39.2,606,40.8,1.0,1.045,.004); B('white',392,37.5,606,42,0,.09,.003)
 # ---------------- balcony: C4S oak shelves, bar table, stool, lantern and timber planter
-with room('balcony'):
+with room('balcony'), loose():
     with off(1,-4):
         for i,(a,b,z) in enumerate(((62,90,2.05),(88,122,1.82),(62,96,1.50),(84,112,1.20),(62,122,.86),(98,126,.48))): # staggered oak shelves on rods
             B('paleoak',391.6,a,402,b,z,z+.03,.003)
@@ -167,7 +167,7 @@ with room('balcony'):
     for x,y,s in((560,55,1.2),(595,60,1.0),(575,115,.9)): lathe('p_grey',[(0,0),(.16*s,0),(.18*s,.42*s),(.17*s,.42*s),(0,.40*s)],24,(X(x),Y(y),0)); leaves('leafd' if s>1 else 'leaf',(X(x),Y(y),.65*s),150,.26*s,.11,int(x),.85,-.2)
     for x,y in((540,75),(580,95)): spot(x,y,H,.6)
 # ---------------- living: D1 marble TV wall and D1 sofa, both turned round; C2P coffee table and glass dining
-with xf(T(620.6/S,0)@FX):
+with xf(T(620.6/S,0)@FX), loose():
     with room('living'):
         with off(0,-4):
             # TV wall: marble slab between two lit niches
@@ -186,7 +186,7 @@ with xf(T(620.6/S,0)@FX):
             blobs('p_gold',(X(xo),Y(254),.48),[(0,0,.06,.06,1)]); vase('p_smoke',xo-.5,178,.52,.9,2)
 with xf(T(516.5/S,0)@FX):
     with off(0,1.5): sofa()
-with room('living'):
+with room('living'), loose():
     lathe('p_black',[(0,0),(.2,0),(.22,.02),(.17,.36),(0,.36)],32,(X(425),Y(193),0)); lathe('marbleW',[(0,.36),(.40,.36),(.42,.375),(.42,.40),(.40,.415),(0,.415)],48,(X(425),Y(193),0),crease=60)
     lathe('wicker',[(0,.416),(.14,.416),(.16,.45),(.15,.455),(0,.43)],24,(X(421),Y(195),0),col=False); vase('p_black',431,188,.416,.7,2)
     with xf(T(X(556),Y(193))@Rz(90)@T(-X(833.5),-Y(307.5))):
@@ -208,25 +208,32 @@ ac('living',430,133,465,141.5,2.5,'+y')
 with room('dry'):
     with off(19,10):
         peninsula(440,285,504,307,front='-y',waterfall='-x')
+        loose_begin()
         lathe('p_wood',[(0,.901),(.17,.901),(.18,.915),(.17,.92),(0,.912)],32,(X(470),Y(296),0),col=False)
         lathe('glass',[(0,.915),(.05,.915),(.065,.98),(.045,1.08),(.02,1.13),(.022,1.2),(0,1.2)],20,(X(467),Y(295),0),col=False)
         for dx in(3.2,5.2): lathe('p_smoke',[(0,.915),(.028,.915),(.03,.99),(0,.98)],14,(X(470+dx),Y(298),0),col=False)
         lathe('p_white',[(0,.901),(.06,.901),(.13,.95),(.135,.96),(0,.93)],28,(X(452),Y(298),0),col=False); blobs('p_lime',(X(452),Y(298),.95),[(.04,0,.035,.035,1),(-.03,.03,.035,.035,1),(0,-.04,.035,.035,1)])
+        loose_end()
     cove(392,294,527,294,HN-.02,face='-y')
     with off(23,1):
         B('dark',440,369,503,390,0,.08,.002)
-        B('greigeL',440.3,369.5,461,390,.08,2.4,.002); B('steel',459.4,368.6,460,369.5,.9,1.65,.002,col=False); B('dark',440.5,369.2,460.8,369.6,1.64,1.646,0,col=False)
+        B('greigeL',440.3,369.5,461,390,2.0,2.4,.002)   # cabinet over the fridge space (fridge not supplied)
+        with loose(): B('greigeL',440.3,369.5,461,390,.08,2.0,.002); B('steel',459.4,368.6,460,369.5,.9,1.65,.002,col=False); B('dark',440.5,369.2,460.8,369.6,1.64,1.646,0,col=False)
         B('greigeL',461.3,375,482,390,.08,1.62,.002); B('mirt2',461.6,374.4,481.7,375,.1,1.6,0,skip='-y-x+x-z+z'); B('frameK',471.4,374.2,471.9,375,.1,1.6,.001,col=False)
         for x in(461.4,481.6): B('frameK',x-.3,374.2,x+.3,375,.08,1.62,.001,col=False)
         B('greigeL',461.3,369.5,503,390,1.62,2.4,.002); B('dark',471.5,369.2,471.8,369.6,1.64,2.38,0,col=False); B('dark',482,369.2,482.3,369.6,1.64,2.38,0,col=False); B('dark',492.5,369.2,492.8,369.6,1.64,2.38,0,col=False)
         B('greigeL',482.3,369.5,503,390,.08,.95,.002); B('quartzW',481.9,369,503,390,.95,.98,.003)
         for z in(.36,.65): B('dark',482.5,369.2,502.8,369.6,z-.004,z+.004,0,col=False)
         B('greigeD',482.3,388,503,390,.98,1.62,.002); B('wgloss',482.3,376,503,390,1.31,1.33,.002,col=False); B('ledw',483.3,370.5,502,389,1.614,1.619,0,col=False); area((X(492.6),Y(380),1.61),(0,0,-1),(1,0,0),.4,.4,.5,(1,.86,.7))
+        loose_begin()
         for i,x in enumerate((486,490,494,498)): lathe('glass',[(0,1.33),(.03,1.33),(.006,1.34),(.005,1.45),(.035,1.49),(.036,1.57),(0,1.57)],16,(X(x),Y(382),0),col=False)
         lathe('glass',[(0,.98),(.05,.98),(.065,1.05),(.045,1.15),(.02,1.2),(.022,1.27),(0,1.27)],20,(X(488),Y(380),0),col=False); bottle(498,381,.98,'p_green',.85,'p_black')
+        loose_end()
     # entrance: low shoe cabinet with a smoked mirror over it on the south wall
+    loose_begin()
     B('smoke',395,390.5,460,391,.95,2.4,0,skip='-y-x+x-z+z'); B('wbuilt',395,380,460,391,.12,.92,.003); B('dark',395.5,379.6,459.5,380.2,0,.12,.002); B('wgloss',394.6,379.4,460.4,391,.92,.95,.003)
     ribv('p_brown',402,385,.95,1.1); lathe('p_cream',[(0,.95),(.07,.95),(.12,.98),(.125,.99),(0,.965)],24,(X(450),Y(385),0),col=False)
+    loose_end()
     for x,y in((382,360),(420,340),(420,372),(470,340),(500,355),(505,380)): spot(x,y,HN,.95)
 # ---------------- wet kitchen: sink run under the glass window onto the dining area, hob run on the east wall, yard with washer, WC and the store
 with room('kitchen'):
@@ -248,17 +255,17 @@ with room('kitchen'):
     B('p_black',601.6,335.5,602.1,366.5,.12,.72,.002,col=False); B('steel',601.2,336,602,366,.68,.70,.002,col=False)
     for a,b in((298,322),(322,335),(335,367),(367,391)): B('kup',609,a+.15,623,b-.15,1.55,2.38,.002)
     B('steel',607,335.5,623,366.5,1.5,1.55,.003); B('ledw',613,299,614,390,1.542,1.548,0,col=False); area((X(615),Y(345),1.53),(.2,0,-1),(0,1,0),2.1,.03,.9,W)
-    bottle(618,383,.9,s=.9,cap='p_white'); vase('p_cream',617,306,.9,.7,1); bottle(534,303,.9,'p_green',.8,'p_black')
+    with loose(): bottle(618,383,.9,s=.9,cap='p_white'); vase('p_cream',617,306,.9,.7,1); bottle(534,303,.9,'p_green',.8,'p_black')
     with off(-58.8,23): washer()
     B('quartz_top',545.4,466,571,490,.86,.9,.003)
     for y in(400,406): tube('steel',[(X(548),Y(y),2.12),(X(618),Y(y),2.12)],.011,10,col=False)
-    B('wicker',570,438,583,449,0,.3,.012,col=False)
+    with loose(): B('wicker',570,438,583,449,0,.3,.012,col=False)
     for x,y in((550,320),(580,330),(580,360),(560,375),(565,415),(565,465)): spot(x,y,HC,.85,col=W)
 with room('wc'):
     B('stone',588.4,482,620.4,490,0,1.02,.002); B('quartz_top',588.2,481.4,620.4,490,1.02,1.04,.003); toilet(604,482,0)
     box('ceramic',X(588.6),Y(470),.78,X(596),Y(458),.90,.02,k=3); tube('chrome',spline([(X(589),Y(464),.9),(X(589),Y(464),.98),(X(592),Y(464),.99)],5),.011,8)
     B('mirror',588.4,458,588.8,470,1.15,1.85,0,skip='-x-y+y-z+z',col=False); spot(604,470,HC,1.4)
-with off(92,-7):
+with off(92,-7), loose():
     with room('hs'):
         B('wbuilt',386,402,406,485,0,.86,.003); B('quartz_top',386,402,406.5,485,.86,.89,.003)
         for z in(1.25,1.65,2.05): B('walnut',386,402,402,485,z,z+.03,.003)
@@ -266,7 +273,8 @@ with off(92,-7):
         spot(420,425,HC,2.4,col=(1,.86,.7)); spot(420,465,HC,2.0,col=(1,.86,.7))
 # ---------------- corridor
 with room('corridor'):
-    for a,b in((627,688),(731,745.6),(788,857),(899,962)): B('mirt',a,246,b,246.6,.04,2.38,0,skip='+y-x+x-z+z',col=False); B('dark',a-.3,245.8,a+.3,246.8,0,2.4,0,col=False)
+    with loose():
+     for a,b in((627,688),(731,745.6),(788,857),(899,962)): B('mirt',a,246,b,246.6,.04,2.38,0,skip='+y-x+x-z+z',col=False); B('dark',a-.3,245.8,a+.3,246.8,0,2.4,0,col=False)
     for x in(635,680,725,770,815,860,905,950): spot(x,268,HC,1.1)
 # ---------------- bathrooms
 with xf(T(649/S,0)@FX):
@@ -279,7 +287,7 @@ with room('jbath'), off(12,8):
     B('glass',761.8,328,762.1,360,.02,2.1,0,skip='-y+y-z+z',col=False); B('chrome',761.4,327.6,762.5,328.4,0,2.1,.001); shower(745,359.8,0)
     for x,y in((750,310),(790,310),(800,345)): spot(x,y,HC,1.3)
 # ---------------- bedrooms: C2P mural bedroom (5), D1 bedroom 3 (4), C2P panelled bedroom (3), D1 master mirrored, D2F brick wall bedroom (junior master)
-with off(156,18):
+with off(156,18), loose():
     with room('bed5'):
         box('mural',X(470.9),Y(222),0,X(471.3),Y(92),2.7,0,skip='-x-y+y-z+z',fit='+x',uvf=lambda u,v:np.stack([1-u,1-v],-1)); 
         B('greyup',471.2,104,474.4,168,.28,1.0,.02); bedset(474,104,555,168,h=.48,head=1,base='dark')
@@ -299,7 +307,7 @@ with off(156,18):
         ac('bed5',533,216,568,223,2.28,'-y')
         for x,y in((500,140),(545,140),(520,200)): spot(x,y,2.7,.85)
 with off(187.6,7): bed3()
-with off(274,19):
+with off(274,19), loose():
     with room('bed4'):
         for i in range(5): a=93+i*26; B('panelc',681,a+.12,684,a+25.9,0,2.7,.003,skip='-z+z')
         B('panelc',679.5,93,684,221,1.22,1.27,.003); B('led',679.4,94,680,220,1.215,1.22,0,col=False); area((X(679),Y(157),1.21),(-.3,0,-1),(0,1,0),2.8,.04,.9)
@@ -314,7 +322,7 @@ with off(274,19):
         ac('bed4',587,216,622,223,2.28,'-y')
         for x,y in((615,140),(655,140),(640,200)): spot(x,y,2.7,.85)
 with xf(T(753/S,0)@FX), off(-17,2): master(9)
-with off(127.4,6):
+with off(127.4,6), loose():
     with room('jmaster'):
         bricks(830.6,290,-90,14,0,13,21)
         bedset(758,360,829.4,405,h=.46,head=-1,base='goak'); pillows([('pil',822,372,.64,.58,.40,.16,-90,-22),('pil',822,394,.64,.58,.40,.16,-90,-22),('cush_ink',815,382,.62,.42,.38,.15,-92,-30)])
