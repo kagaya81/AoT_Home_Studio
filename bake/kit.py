@@ -106,8 +106,14 @@ def door(r,x0,y0,x1,y1,h=DH,w=2.3,o=.6,m=('frame','frameH')):
         else:
             B(m[0],x0-o,y0-.2,x1+o,y0+w,0,h,.003,skip='-z'); B(m[0],x0-o,y1-w,x1+o,y1+.2,0,h,.003,skip='-z'); B(m[1],x0-o-.05,y0-.2,x1+o+.05,y1+.2,h-w/S,h+.012,.003)
 @fixed
-def window(r,x0,x1,y,z0,z1,mull,tr=.85,s=1,fm='winf'):
+def window(r,x0,x1,y,z0,z1,mull,tr=.85,s=1,fm='winf',fin=None):
+    """fin='L' or 'R': a full-height sun fin outside, on the mullion a third of the way in from that end
+    (a window with fewer than two mullions gets them at thirds)"""
+    if fin and len(mull)<2: mull=[x0+(x1-x0)/3,x0+(x1-x0)*2/3]
     with room(r):
+        if fin:
+            xf=mull[0] if fin=='L' else mull[-1]; t,d=.075*S/2,.64*S; ya,yb=(y-1.2-d,y-1.2) if s>0 else (y+1.2,y+1.2+d)
+            B('white',xf-t,ya,xf+t,yb,-.15,3.0,.004,col=False)
         for x in [x0]+mull+[x1]: w=2.0 if x in mull else 1.4; B(fm,x-w/2,y-1.2,x+w/2,y+1.2,z0,z1,.003)
         for z in [z0,z1]+([tr] if tr else []): B(fm,x0,y-1.,x1,y+1.,z-.028,z+.028,.003)
         B('glass',x0,y-.1,x1,y+.1,z0,z1,0,skip='-x+x-z+z'+('+y' if s>0 else '-y'),col=False)

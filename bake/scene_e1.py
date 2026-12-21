@@ -114,7 +114,7 @@ door('master',972,289,1012,294); door('jmaster',845.6,298,854,331); door('kitche
 with room('dry'):  # front door on the west wall of the entrance nook
     B('frame',370,337,371.4,385,0,2.24,.003,skip='-z'); B('dark',371.2,340,372.2,382,0,2.18,.003); tube('steel',[(X(372.8),Y(374),.9),(X(373.4),Y(374),.9),(X(373.4),Y(374),1.25),(X(372.8),Y(374),1.25)],.011)
 # ---------------- windows and curtains
-window('bed5',627,732,106,.06,2.5,[679]); window('bed3',740.6,845.6,106,.06,2.5,[793]); window('bed4',854,958,118,.06,2.5,[906]); window('master',967,1084,118,.06,2.5,[1006,1045]); window('jmaster',854,958,429,.06,2.5,[906],s=-1)
+window('bed5',627,732,106,.06,2.5,[679],fin='R'); window('bed3',740.6,845.6,106,.06,2.5,[793],fin='L'); window('bed4',854,958,118,.06,2.5,[906],fin='L'); window('master',967,1084,118,.06,2.5,[1006,1045],fin='L'); window('jmaster',854,958,429,.06,2.5,[906],s=-1)
 pel('bed5',627,732,108,114.5); pel('bed3',740.6,845.6,108,114.5); pel('bed4',854,958,120,126.5); pel('master',967,1084,120,126.5); pel('jmaster',854,958,420.5,427)
 cur('bed5',628,731,111,'sheer',sd=2); cur('bed3',741.6,844.6,111,sd=3); cur('bed4',855,957,123.5,'sheer',sd=5); cur('master',968,1083,123.5,sd=1); cur('jmaster',855,957,423.5,'sheer',sd=4)
 for r,a,b,y,m in (('bed5',628,640,113,'taupec'),('bed5',719,731,113,'taupec'),('bed3',797,809,113,'sheer'),('bed4',855,867,125,'taupec'),('bed4',945,957,125,'taupec'),('master',1013,1027,125,'sheer'),('jmaster',855,867,422,'taupec'),('jmaster',945,957,422,'taupec')):
