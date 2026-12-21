@@ -1,7 +1,7 @@
 # Type C4S, 88 sqm: three bedrooms and a study, mirrored against D1 (bedrooms to the east, entrance to the west).
 # Layout from the developer's plan; finishes and furniture follow the C4S showflat, which opens bedrooms 2 and 3 into one children's suite.
 import geo
-geo.OY[0]=480
+geo.OY[0]=495
 from rooms import *
 pillow.__defaults__=(12,True,.001,2.6)   # closed cushion seams
 mat('limew','limewash',rough=.78,tile=2.2,spec=.35); mat('trav','travertine',rough=.4,tile=1.5,grain='z'); mat('travH','travertine',rough=.34,tile=1.5); mat('travY','travertine',rough=.34,tile=1.5,grain='y')
@@ -18,7 +18,7 @@ mat('bronze',col='#62513f',rough=.34,metal=1,lm=False); mat('frame','greyoak',co
 mat('wicker','weave',col='#c4ab88',rough=.8,tile=.05); mat('p_brz',col='#80613f',rough=.16,metal=.35,lm=False); mat('blindr',col='#d6cabd',rough=1,lm=False,sheer=.66)
 C=[]
 c=lambda r,*a:C.append((r,)+a)
-c('out',250,-20,920,45,-1,3.2); c('out',513,-20,738,92,-1,3.2); c('out',736,-20,920,119,-1,3.2); c('out',573,408,650,540,-1,3.2); c('out',598,361,920,540,-1,3.2)
+c('out',250,-20,920,37,-1,3.2); c('out',513,-20,738,92,-1,3.2); c('out',736,-20,920,119,-1,3.2); c('out',573,408,650,540,-1,3.2); c('out',598,361,920,540,-1,3.2)
 HN=2.6   # dining nook and foyer, under the walnut ceiling
 c('living',391,137,509,292,0,H); c('living',391,292,530,369,0,HN); c('living',356,306,391,369,0,HN)
 c('corridor',509,235,738,281,0,HC); c('corridor',691,281,732,291,.06,2.2)
@@ -26,11 +26,11 @@ c('bed3',514,96,619,231,0,2.7); c('bed3',619,154,624,231,0,2.7); c('bed2',628,96
 c('master',742,123,856,281,0,2.7)
 c('mbath',742,285,854,335,0,HC); c('mbath',742,335,814,357,0,HC); c('bath2',580,285,644,357,0,HC); c('bath2',544,321,580,357,0,HC)
 c('study',650,285,690,357,0,HC); c('study',690,295,734,357,0,HC)
-c('kitchen',421,375,531,469,0,HC); c('kitchen',531,407,569,469,0,HC); c('wc',536,369,594,403,0,HC); c('hs',349,386,410,468,0,HC)
-c('balcony',391,52,509,107,0,H); c('balcony',391,107,484,133,0,H)
+c('kitchen',421,375,531,469,0,HC); c('kitchen',531,407,569,469,0,HC); c('wc',536,369,594,403,0,HC); c('hs',349,386,410,485,0,HC)
+c('balcony',391,44,509,107,0,H); c('balcony',391,107,484,133,0,H)
 c('corridor',738,235,742,281,0,DH); c('corridor',575,231,618,235,0,DH); c('corridor',630,231,672,235,0,DH); c('corridor',582,281,616,285,0,DH); c('corridor',652,281,688,285,0,DH); c('master',746,281,786,285,0,DH)
 c('kitchen',421,369,459,375,0,DH); c('kitchen',466,369,507,375,.93,2.3); c('kitchen',410,393,421,422,0,DH); c('kitchen',537,403,568,407,0,DH)
-c('balcony',393,133,482,137,0,2.42); c('balcony',391,45,509,52,0,2.6)
+c('balcony',393,133,482,137,0,2.42); c('balcony',391,37,509,44,0,2.6)
 c('bed3',514,92,619,96,.06,2.5); c('bed2',628,92,734,96,.06,2.5); c('master',742,119,856,123,.06,2.5)
 c('study',652,357,732,361,.95,2.25); c('bath2',609,357,637,361,1.15,2.15); c('mbath',786,357,812,361,1.15,2.15); c('wc',594,375,598,397,1.6,2.2); c('kitchen',569,413,573,447,.95,2.2)
 def smat(r,ax,s,p):
@@ -345,7 +345,7 @@ with xf(T(542/S,0)@FX): mbath()
 with xf(T(561/S,0)@FX): bath2()
 with off(-67,4): wc()
 # ---------------- store: pegboard wall over an oak cabinet
-with room('hs'):
+with room('hs'), off(0,8.5):
     B('peg',349,386.2,350.6,467.8,.92,2.4,0,skip='-x-y+y+z'); B('goak' if 0 else 'peg',349,386.2,374,467.8,.04,.90,.002); B('dark',349,386.2,373,467.8,0,.04,0); B('quartz_top',349,386.2,374.6,467.8,.90,.925,.003); B('dark',373.9,426.8,374.3,427.2,.05,.89,0,col=False)
     for i in range(14):
         for j in range(9): 
@@ -405,8 +405,8 @@ with room('kitchen'):
 with room('balcony'):
     for x in(393.8,481.2): B('winf',x-1,132.6,x+1,137.6,0,2.42,.003)
     B('winf',393,132.6,482,137.6,2.34,2.42,.003); B('winf',394.5,133.5,397,136.6,0,2.35,.003); B('winf',397.3,133.5,398.2,136.6,0,2.35,.003); B('winf',478,133.5,480.5,136.6,0,2.35,.003); B('blackm',393,132.8,482,137.4,0,.012,.002,col=False)
-    B('glass',391,47.4,509,47.7,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('blackm',391,46.7,509,48.3,1.0,1.045,.004); B('white',391,45.5,509,50,0,.09,.003)
-    curtain(X(392),Y(53.5),X(508.5),Y(53.5),.1,2.72,'sheer',seed=9)
+    B('glass',391,39.4,509,39.7,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('blackm',391,38.7,509,40.3,1.0,1.045,.004); B('white',391,37.5,509,42,0,.09,.003)
+    curtain(X(392),Y(45.5),X(508.5),Y(45.5),.1,2.72,'sheer',seed=9)
     for i,(a,b,z) in enumerate(((62,90,2.05),(88,122,1.82),(62,96,1.50),(84,112,1.20),(62,122,.86),(98,126,.48))): # staggered oak shelves on rods
         B('paleoak',391.6,a,402,b,z,z+.03,.003)
     for y in(66,86,106,120): cyl('bronze',X(400.5),Y(y),0,2.8,.006,8)
@@ -435,6 +435,6 @@ D_=(.78,.9,1.0)
 for x0,x1,y in((516,617,103),(630,732,103),(744,854,130)): area(((X(x0)+X(x1))/2,Y(y),1.25),(0,-1,0),(1,0,0),(x1-x0)/S,2.4,1.,D_,True)
 area((X(450),Y(57),1.45),(0,-1,0),(1,0,0),2.7,2.5,1.5,D_,True); area((X(692),Y(354.6),1.6),(0,1,0),(1,0,0),1.8,1.2,.7,D_,True)
 area((X(566.5),Y(430),1.6),(-1,0,0),(0,1,0),.75,1.2,.7,D_,True); area((X(799),Y(354),1.65),(0,1,0),(1,0,0),.6,1.,.6,D_,True); area((X(623),Y(354),1.65),(0,1,0),(1,0,0),.65,1.,.6,D_,True); area((X(593),Y(386),1.9),(-1,0,0),(0,1,0),.45,.55,.5,D_,True)
-RC=dict(living=(356,137,530,369),balcony=(391,45,509,137),corridor=(509,235,742,285),bed3=(514,96,624,231),bed2=(624,96,734,231),master=(742,123,856,281),mbath=(742,285,854,357),bath2=(544,285,644,357),study=(650,285,734,357),kitchen=(421,369,569,469),wc=(536,369,594,403),hs=(349,386,410,468))
+RC=dict(living=(356,137,530,369),balcony=(391,37,509,137),corridor=(509,235,742,285),bed3=(514,96,624,231),bed2=(624,96,734,231),master=(742,123,856,281),mbath=(742,285,854,357),bath2=(544,285,644,357),study=(650,285,734,357),kitchen=(421,369,569,469),wc=(536,369,594,403),hs=(349,386,410,485))
 PC=dict(living=(440,240),balcony=(440,100),corridor=(620,258),bed3=(580,185),bed2=(670,185),master=(775,235),mbath=(780,320),bath2=(600,320),study=(675,315),kitchen=(470,420),wc=(565,386),hs=(390,428))
 GRID=(13.2,10.6); SPAN=16.; START=(440,250)

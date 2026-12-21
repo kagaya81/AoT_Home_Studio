@@ -1,5 +1,5 @@
 import sys,asyncio,http.server,threading,functools,os,time
-OY=dict(d1=472,d3f=514,c4s=480,c2p=460,d2f=510,c1=470,c3s=490,d4p=510,e1=510)[os.environ.get('UNIT','d1')]
+OY=dict(d1=472,d3f=514,c4s=495,c2p=460,d2f=510,c1=470,c3s=490,d4p=510,e1=510)[os.environ.get('UNIT','d1')]
 from playwright.async_api import async_playwright
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a): pass
