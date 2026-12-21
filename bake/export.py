@@ -57,5 +57,10 @@ vs=np.where(nav[::-1],255,0).astype(np.uint8); vs=cv2.resize(np.where(walk[::-1]
 bits=np.packbits(nav.ravel()).tobytes(); import base64
 mt={n:{k:v for k,v in m.items() if v is not None} for n,m in M.items() if any(x['m']==n for x in tab)}
 pts=[dict(p=[round(l['p'][0],2),round(l['p'][1],2),round(l['p'][2],2)]) for l in LIGHTS if l['t']=='spot']
-json.dump(dict(lo=lo.tolist(),span=span,parts=tab,mats=mt,rooms=rooms,nav=dict(w=W,h=H_,cs=CS,b=base64.b64encode(bits).decode(),wall=base64.b64encode(np.packbits(inside.ravel()).tobytes()).decode())),open(OUT+'unit.json','w'),separators=(',',':'))
+# planning studio: floor of each room (carved boxes at floor level, world metres), doors, wardrobe fronts, fixed fittings
+areas={}
+for q in C:
+    if q[0]!='out' and q[5]<=.06 and q[6]>1.8: areas.setdefault(q[0],[]).append([round(X(q[1]),3),round(Y(q[4]),3),round(X(q[3]),3),round(Y(q[2]),3)])
+studio=dict(areas=areas,doors=DOORS,wards=WARDS,fix=base64.b64encode(np.packbits((g>0).ravel()).tobytes()).decode())
+json.dump(dict(lo=lo.tolist(),span=span,parts=tab,mats=mt,rooms=rooms,nav=dict(w=W,h=H_,cs=CS,b=base64.b64encode(bits).decode(),wall=base64.b64encode(np.packbits(inside.ravel()).tobytes()).decode()),studio=studio),open(OUT+'unit.json','w'),separators=(',',':'))
 print(len(out)/1e6,'MB',tv,ti//3,len(tab))

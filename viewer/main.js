@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { texture, uv, attribute, vec3, vec4, float, color, uniform, normalWorld, positionWorld, positionViewDirection, normalView, cameraPosition, reflect, normalize, mix, pow, smoothstep, luminance, sin, fwidth, abs, max, min, clamp, atan, acos, positionLocal, pass, pmremTexture, reflector, roughness, getParallaxCorrectNormal, cross, dot, materialColor, faceDirection, reflectVector } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { UNITS } from './units.js';
+import { initStudio } from './studio.js';
 
 const $ = s => document.querySelector(s), LMMAX = 8, Q = new URLSearchParams(location.search);
 const ui = { bar: $('#bar i'), msg: $('#msg') };
@@ -65,7 +66,7 @@ async function main(uid) {
   class BakedMaterial extends THREE.MeshStandardNodeMaterial { static get type() { return 'BakedMaterial'; } setupEnvironment() { return this.envNode; } setupLightMap() { return null; } }
   const glassy = [];
   const V = normalize(cameraPosition.sub(positionWorld));
-  const cheap = new Map(), final = new Map();
+  const cheap = new Map(), final = new Map(), PAINT = '#f3f1ed', paint = {}, floorTone = uniform(new THREE.Color('#ffffff'));
   function emissive(d) { const m = new THREE.MeshBasicNodeMaterial(); m.colorNode = color(d.col).mul(d.emis); if (d.emis === 1 || d.emis === 1.1) m.colorNode = m.colorNode.mul(mix(.55, .95, smoothstep(.8, 2.2, positionWorld.y))).mul(sin(positionWorld.z.add(positionWorld.x).mul(7)).mul(.05).add(1)); return m; }
   function sheer(d) {
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }); const nv = abs(dot(normalize(normalWorld), V)).max(.22), fold = abs(normalWorld.z).max(abs(normalWorld.x).mul(.35));
@@ -76,7 +77,7 @@ async function main(uid) {
   function finalMat(p) {
     const d = p.def, key = d.emis || d.sheer ? p.m : p.m + '|' + p.r; if (d.emis || d.sheer) return cheapMat(p); if (final.has(key) && !d.mirror) return final.get(key); let m;
     const env = (dir, r) => pmremTexture(probeT[p.r], boxDir(dir, p.r), float(r));
-    if (d.lm) { m = new BakedMaterial(); m.colorNode = albedo(d); m.roughness = d.rough; m.metalness = 0; m.envNode = new BakedLight(p.r, d.spec ?? 1); }
+    if (d.lm) { m = new BakedMaterial(); m.colorNode = albedo(d); if (p.m === 'wallw') m.colorNode = (paint[p.r] ||= uniform(new THREE.Color(PAINT))); if (p.m.startsWith('vinyl')) m.colorNode = m.colorNode.mul(floorTone); m.roughness = d.rough; m.metalness = 0; m.envNode = new BakedLight(p.r, d.spec ?? 1); }
     else if (d.flute) { // reeded bronze glass: horizontally smeared reflection with fine ribs
       m = new THREE.MeshBasicNodeMaterial(); const R = reflect(V.negate(), normalWorld), h = vec3(0, 0, 1); let c = vec3(0); for (const [o, w] of [[-.55, .14], [-.26, .22], [0, .28], [.26, .22], [.55, .14]]) c = c.add(env(R.add(h.mul(o)), .16).mul(w));
       const ph = positionWorld.z.mul(2 * Math.PI / .011), rib = sin(ph).mul(.16).mul(float(1).sub(smoothstep(.6, 2.6, fwidth(ph)))); m.colorNode = c.mul(color(d.col)).mul(rib.add(1.12)).add(color('#4a3c30').mul(.16)); }
@@ -173,7 +174,7 @@ async function main(uid) {
 
   // ---------- size + adaptive resolution
   let dpr = Math.min(devicePixelRatio || 1, 2), maxD = dpr; if (Q.has('dpr')) dpr = maxD = +Q.get('dpr');
-  function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(dpr); renderer.setSize(w, h); cam.aspect = w / h; const f = S.mode === 'doll' ? 38 : w < h ? Math.min(84, fov * 1.2) : fov; cam.fov = f; cam.updateProjectionMatrix(); S.dirty = 3; } addEventListener('resize', size);
+  function size() { const vr = $('#view').getBoundingClientRect(), w = Math.round(vr.width) || innerWidth, h = Math.round(vr.height) || innerHeight; renderer.setPixelRatio(dpr); renderer.setSize(w, h); cam.aspect = w / h; const f = S.mode === 'doll' ? 38 : w < h ? Math.min(84, fov * 1.2) : fov; cam.fov = f; cam.updateProjectionMatrix(); S.dirty = 3; } addEventListener('resize', size);
 
   const fr = new THREE.Frustum(), pmx = new THREE.Matrix4();
   function pickMirrors() { // at most two live mirrors at a time
@@ -204,7 +205,10 @@ async function main(uid) {
   const [, at] = parse(); go(at in SPOTS ? at : U.start, false); size(); place(); addEventListener('hashchange', () => { const [u, r] = parse(); if (u !== uid) location.reload(); else if (r) go(r); });
   $('#units').onclick = () => { try { history.pushState(null, '', location.pathname + location.search); } catch { } location.reload(); };
   addEventListener('popstate', () => { if (!parse()[0]) location.reload(); });
-  window.__t = { RT: THREE.RenderTarget, S, go, frame, doll, setMode, cam, renderer, mirrors, pickMirrors, size, post, scene, meshes, route, nearest, cell, ok };
+  const look = (px, pz, x, z, y) => { const c = nearest(px, pz, .5); if (c < 0) return; const p = centre(c); S.x = p.x; S.z = p.z; S.yaw = aim(p.x, p.z, x, z); S.pitch = -Math.atan2(EYE - y, Math.hypot(x - p.x, z - p.z)); S.path = null; setMode('walk'); };
+  const studio = meta.studio ? initStudio({ uid, U, meta, scene, probeT, RN, el, S, cam, nav, open, PX, size, look, paint, paintBase: PAINT, floor: floorTone, room: () => cur, dirty: () => { S.dirty = 3; } }) : null; $('#design').hidden = !studio;
+  if (Q.has('design') && studio) studio.setDesign(true);
+  window.__t = { studio, RT: THREE.RenderTarget, S, go, frame, doll, setMode, cam, renderer, mirrors, pickMirrors, size, post, scene, meshes, route, nearest, cell, ok };
   if (Q.has('still')) { frame(); } else { frame(); renderer.setAnimationLoop(loop); }
   ui.bar.style.width = '100%'; $('#load').classList.add('done'); setTimeout(() => { $('#load').hidden = true; }, 700); document.body.classList.add('ready'); window.__ready = performance.now() - T1;
 }

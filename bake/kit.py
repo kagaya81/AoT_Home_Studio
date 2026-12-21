@@ -59,6 +59,9 @@ def area(c,n,u,su,sv,w,col=(1,.76,.52),day=False):
     if dropping(): return
     LIGHTS.append(dict(t='area',p=wp(c),n=wd(n),u=wd(u),su=su,sv=sv,w=w,c=col,day=day))
 H=2.8; HC=2.4; DH=2.14   # ceiling heights: living, dropped, door head
+DOORS=[]; WARDS=[]       # for the planning studio: door openings and wardrobe fronts, world metres (x, y)
+def _rect(x0,y0,x1,y1):
+    q=np.array([wp((X(a),Y(b),0))[:2] for a,b in((x0,y0),(x1,y0),(x1,y1),(x0,y1))]); return [round(float(v),3) for v in (*q.min(0),*q.max(0))]
 def shell(C,smat,uvs):
     """turns carved room boxes (pixels of the plan) into walls, floors, ceilings and skirting"""
     xs=sorted({v for q in C for v in(q[1],q[3])}); ys=sorted({v for q in C for v in(q[2],q[4])}); zs=sorted({v for q in C for v in(q[5],q[6])})
@@ -96,6 +99,7 @@ def shell(C,smat,uvs):
                             with room(r): box('frameH',e0[0],e0[1],0,e1[0],e1[1],.07,0.002,skip='-z',col=False)
 @fixed
 def door(r,x0,y0,x1,y1,h=DH,w=2.3,o=.6,m=('frame','frameH')):
+    DOORS.append(_rect(x0,y0,x1,y1))
     with room(r):
         if abs(x1-x0)>abs(y1-y0): # runs along x
             B(m[0],x0-.2,y0-o,x0+w,y1+o,0,h,.003,skip='-z'); B(m[0],x1-w,y0-o,x1+.2,y1+o,0,h,.003,skip='-z'); B(m[1],x0-.2,y0-o-.05,x1+.2,y1+o+.05,h-w/S,h+.012,.003)
@@ -167,6 +171,7 @@ def bedset(x0,y0,x1,y1,h=.50,base='dark',head=1):
     xa,xb=min(X(x0),X(x1)),max(X(x0),X(x1)); blob('bed',(xa+(.5 if x0<x1 and head>0 else .02),Y(y1)-.03,.24),(xb+(.03 if head>0 else -.5),Y(y0)+.03,h+.035),.06,n=22,puff=.02,wr=.004)
 @fixed
 def ward(x0,y0,x1,y1,n=2,z=2.42,face=-1):
+    WARDS.append(_rect(x0,y0,x1+.6,y1)+[round(float(v),3) for v in wd((0,-face,0))[:2]])   # rect + door-side normal (plan y runs opposite to world y)
     yb=y1 if face<0 else y0; B('ward',x0,y0+.8 if face<0 else y0,x1,y1 if face<0 else y1-.8,0,z,.002)
     for i in range(n): a=x0+(x1-x0)*i/n; b=x0+(x1-x0)*(i+1)/n; d=.5*(i%2); (B('ward',a+.1,y0-.4+d,b-.1,y0+.8,.03,z-.02,.002) if face<0 else B('ward',a+.1,y1-.8,b-.1,y1+.4-d,.03,z-.02,.002))
     B('ward',x1-.1,y0+.4 if face<0 else y0,x1+.6,y1 if face<0 else y1-.4,0,z,.001); B('winf',x1-.1,y0-.4 if face<0 else y1+.1,x1+.6,y0-.1 if face<0 else y1+.4,0,z,.001); B('ward',x0,y0,x1+.6,y1,z,2.7,.001)

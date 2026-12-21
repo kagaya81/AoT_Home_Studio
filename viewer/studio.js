@@ -1,0 +1,483 @@
+// Planning studio: place furniture on a 2D plan and see it in the 3D walkthrough.
+// Fit checks use the unit's own model: walls and built-ins (wardrobes, kitchen, bathrooms) from the exported
+// 5 cm grid, door openings, wardrobe fronts, other furniture and access to every room.
+// Coordinates: three.js world metres, x east, z south (plan y down), y up. Rotation in degrees, clockwise on the plan.
+import * as THREE from 'three/webgpu';
+import { color, pmremTexture, texture, uniform } from 'three/tsl';
+
+// ---------- catalogue: type, name, group, width, depth, height (m), colour, shape, lift (m)
+const CAT = [
+  ['sofa3', '3-seat sofa', 'Living', 2.10, .90, .82, '#c9bfae', 'sofa'], ['sofa2', '2-seat sofa', 'Living', 1.60, .88, .82, '#bdb5a6', 'sofa'],
+  ['sectional', 'L-shaped sofa', 'Living', 2.70, 1.60, .82, '#a99f90', 'sectional'], ['armchair', 'Armchair', 'Living', .80, .82, .80, '#b3ae9c', 'armchair'],
+  ['coffee', 'Coffee table', 'Living', 1.10, .60, .40, '#b2926e', 'table'], ['side', 'Side table', 'Living', .45, .45, .50, '#a88b6a', 'round'],
+  ['console', 'TV console', 'Living', 1.80, .40, .45, '#b7a489', 'cabinet'], ['tv55', '55-inch TV', 'Living', 1.23, .07, .72, '#202326', 'tv', .45],
+  ['tv65', '65-inch TV', 'Living', 1.45, .07, .84, '#202326', 'tv', .45], ['shelf', 'Bookshelf', 'Living', .80, .32, 1.80, '#c2ac8c', 'shelf'],
+  ['sideboard', 'Sideboard', 'Living', 1.60, .45, .75, '#a8907a', 'cabinet'], ['lamp', 'Floor lamp', 'Living', .40, .40, 1.60, '#cdbb9c', 'lamp'],
+  ['plant', 'Potted plant', 'Living', .45, .45, 1.20, '#5f7d5c', 'plant'], ['rug', 'Area rug', 'Living', 2.00, 1.40, .01, '#cfc2b0', 'rug'],
+  ['dining4', 'Dining table, 4 seats', 'Dining', 1.40, .80, .75, '#b39b7b', 'table'], ['dining6', 'Dining table, 6 seats', 'Dining', 1.80, .90, .75, '#ab9272', 'table'],
+  ['round', 'Round dining table', 'Dining', 1.10, 1.10, .75, '#bfa885', 'round'], ['chair', 'Dining chair', 'Dining', .46, .52, .84, '#b5a690', 'chair'],
+  ['bench', 'Dining bench', 'Dining', 1.30, .38, .45, '#a88f72', 'bench'], ['stool', 'Counter stool', 'Dining', .40, .40, .65, '#8d7a66', 'stool'],
+  ['single', 'Single bed', 'Bedroom', 1.00, 2.00, .90, '#b9ad9c', 'bed'], ['ssingle', 'Super single bed', 'Bedroom', 1.15, 2.05, .90, '#b4a897', 'bed'],
+  ['queen', 'Queen bed', 'Bedroom', 1.60, 2.10, 1.00, '#b5ab97', 'bed'], ['king', 'King bed', 'Bedroom', 1.90, 2.10, 1.00, '#ada28f', 'bed'],
+  ['bunk', 'Bunk bed', 'Bedroom', 1.05, 2.00, 1.60, '#c8b79d', 'bunk'], ['night', 'Bedside table', 'Bedroom', .45, .40, .50, '#bfa98d', 'cabinet'],
+  ['dresser', 'Dresser', 'Bedroom', 1.00, .45, .78, '#bca78e', 'cabinet'], ['wardrobe', 'Freestanding wardrobe', 'Bedroom', 1.20, .60, 2.00, '#c4b5a1', 'wardrobe'],
+  ['crib', 'Baby cot', 'Bedroom', .70, 1.30, .95, '#e6ddcf', 'crib'],
+  ['desk', 'Study desk', 'Work', 1.20, .60, .75, '#b29e82', 'desk'], ['office', 'Office chair', 'Work', .62, .62, 1.05, '#5d5f5c', 'office'],
+  ['fridge', 'Fridge, 2 doors', 'Kitchen and laundry', .70, .72, 1.80, '#b9bfbf', 'fridge'], ['fridgeL', 'Fridge, side by side', 'Kitchen and laundry', .91, .74, 1.79, '#b0b6b6', 'fridge'],
+  ['dryer', 'Tumble dryer', 'Kitchen and laundry', .60, .65, .85, '#e4e3df', 'appliance'], ['dispenser', 'Water dispenser', 'Kitchen and laundry', .32, .36, 1.05, '#e2e2df', 'box'],
+  ['ochair', 'Outdoor lounge chair', 'Balcony', .72, .75, .78, '#b9a385', 'armchair'], ['otable', 'Bistro table', 'Balcony', .60, .60, .72, '#3d3a36', 'round'],
+  ['shoe', 'Shoe cabinet', 'Storage', 1.00, .35, 1.00, '#cbbba5', 'cabinet'], ['mirror', 'Floor mirror', 'Storage', .60, .05, 1.70, '#c9c3b8', 'mirror'],
+];
+const BYTYPE = Object.fromEntries(CAT.map(c => [c[0], c]));
+const SHAPES = { box: 'Box', sofa: 'Sofa', armchair: 'Armchair', table: 'Table', round: 'Round table', chair: 'Chair', bed: 'Bed', cabinet: 'Cabinet', wardrobe: 'Wardrobe', shelf: 'Shelf', desk: 'Desk', tv: 'TV', fridge: 'Fridge', appliance: 'Appliance', rug: 'Rug', plant: 'Plant', lamp: 'Lamp', mirror: 'Mirror' };
+const WALLISH = new Set(['sofa', 'sectional', 'bed', 'bunk', 'cabinet', 'wardrobe', 'shelf', 'desk', 'fridge', 'appliance', 'mirror', 'crib']);
+const LOW_WALK = new Set(['rug']);
+const PAINTS = [['Developer white', '#f3f1ed'], ['Warm white', '#f1ebe0'], ['Linen', '#e8dfd0'], ['Greige', '#d8d0c4'], ['Sage', '#c9d1bf'], ['Mist blue', '#c8d3da'], ['Blush', '#ead6cf'], ['Clay', '#c9a990'], ['Olive', '#8f9473'], ['Charcoal', '#5b5a57']];
+const FLOORS = [['Developer vinyl', '#ffffff'], ['Natural oak', '#f0dcc0'], ['Smoked oak', '#c9b8a6'], ['Ash grey', '#d9d8d5'], ['Walnut', '#9c7a62']];
+const DRY = new Set(['living', 'dining', 'corridor', 'master', 'bed2', 'bed3', 'bed4', 'bed5', 'jmaster', 'study', 'balcony']);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rad = d => d * Math.PI / 180, norm = d => ((Math.round(d) % 360) + 360) % 360;
+const cm = m => Math.round(m * 100);
+const safeURL = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+
+// ---------- pasted product sizes: "W210 x D88 x H83 cm", "Width: 160cm", JSON from a chatbot; returns metres
+const UNIT_M = { mm: .001, cm: .01, m: 1, metre: 1, metres: 1, meter: 1, meters: 1, in: .0254, inch: .0254, inches: .0254, '"': .0254, '″': .0254, ft: .3048, feet: .3048 };
+const toM = (v, u) => { const n = parseFloat(String(v).replace(',', '.')); const k = UNIT_M[String(u || '').toLowerCase()]; return Number.isFinite(n) && k ? +(n * k).toFixed(3) : null; };
+export function parseSize(text) {
+  const t = String(text || '').replace(/(\d),(\d{3})(?=\s*mm\b)/gi, '$1$2'), o = { w: null, d: null, h: null, name: '', price: null };
+  try {
+    const j = JSON.parse(t.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '')), u = j.unit || j.units || 'cm', D = j.dimensions || j;
+    o.name = String(j.name || j.product_name || j.title || '');
+    o.w = toM(D.width_cm ?? D.width ?? D.w, D.width_cm != null ? 'cm' : u); o.d = toM(D.depth_cm ?? D.depth ?? D.d ?? D.length, D.depth_cm != null ? 'cm' : u); o.h = toM(D.height_cm ?? D.height ?? D.h, D.height_cm != null ? 'cm' : u);
+    o.price = j.price_sgd ?? j.price ?? null; if (o.w || o.d || o.h) return o;
+  } catch { }
+  const U = '(mm|cm|metres?|meters?|m|inches|inch|in|ft|feet|["″])', N = '(\\d+(?:[.,]\\d+)?)';
+  const order = t.match(new RegExp('\\b([wdh])\\s*[x×]\\s*([wdh])\\s*[x×]\\s*([wdh])\\b[)\\]]?\\s*(?:\\((mm|cm|m)\\))?\\s*[:=]?\\s*' + N + '\\s*[x×]\\s*' + N + '\\s*[x×]\\s*' + N + '\\s*(mm|cm|m)?', 'i'));
+  if (order && new Set(order.slice(1, 4).map(k => k.toLowerCase())).size === 3 && (order[4] || order[8])) { for (let k = 1; k <= 3; k++) o[order[k].toLowerCase()] = toM(order[4 + k], order[8] || order[4]); return o; }
+  const lab = { w: 'width|wide|\\bW\\b', d: 'depth|deep|length|\\bD\\b|\\bL\\b', h: 'height|high|tall|\\bH\\b' };
+  for (const k in lab) { const a = t.match(new RegExp('(?:' + lab[k] + ')\\s*[:=–-]?\\s*' + N + '\\s*' + U + '?', 'i')); if (a && a[2]) o[k] = toM(a[1], a[2]); if (!o[k]) { const b = t.match(new RegExp(N + '\\s*' + U + '\\s*(?:' + lab[k] + ')', 'i')); if (b) o[k] = toM(b[1], b[2]); } }
+  const tri = t.match(new RegExp('(?:\\bW\\s*)?' + N + '\\s*' + U + '?\\s*[×xX*]\\s*(?:\\b[DL]\\s*)?' + N + '\\s*' + U + '?\\s*[×xX*]\\s*(?:\\bH\\s*)?' + N + '\\s*' + U, 'i'));
+  if (tri && !(o.w && o.d && o.h)) { const u = tri[6] || tri[4] || tri[2]; const w = toM(tri[1], tri[2] || u), d = toM(tri[3], tri[4] || u), h = toM(tri[5], tri[6] || u); o.w ??= w; o.d ??= d; o.h ??= h; }
+  const p = t.match(/(?:S\$|SGD\s?|\$)\s*(\d[\d,]*(?:\.\d+)?)/i); if (p) o.price = +p[1].replace(/,/g, '');
+  return o;
+}
+
+export function initStudio(ctx) {
+  const { uid, U, meta, scene, probeT, RN, el, S } = ctx, $ = s => document.querySelector(s);
+  const A = meta.studio, G = meta.nav, W = G.w, H = G.h, CS = G.cs;
+  const unb = s => { const b = atob(s), o = new Uint8Array(W * H); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i >> 3) >> (7 - (i & 7)) & 1; return o; };
+  const inside = ctx.open, fix = unb(A.fix), baseNav = ctx.nav.slice();
+  const cellOf = (x, z) => { const i = Math.floor(x / CS), j = Math.floor(-z / CS); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
+  // rooms: rectangles in plan space (x0, z0, x1, z1)
+  const AREAS = Object.fromEntries(Object.entries(A.areas).map(([k, L]) => [k, L.map(([a, b, c, d]) => [a, -d, c, -b])]));
+  const name = r => RN[r] || r;
+  const roomAt = (x, z) => { for (const [k, L] of Object.entries(AREAS)) for (const [a, b, c, d] of L) if (x >= a && x <= c && z >= b && z <= d) return k; return null; };
+  const bigRect = r => AREAS[r].reduce((m, q) => (q[2] - q[0]) * (q[3] - q[1]) > (m[2] - m[0]) * (m[3] - m[1]) ? q : m);
+  const roomBox = r => { const L = AREAS[r]; return [Math.min(...L.map(q => q[0])), Math.min(...L.map(q => q[1])), Math.max(...L.map(q => q[2])), Math.max(...L.map(q => q[3]))]; };
+  const DOORS = A.doors.map(([a, b, c, d]) => { const x0 = a, z0 = -d, x1 = c, z1 = -b, along = x1 - x0 > z1 - z0, wd = along ? x1 - x0 : z1 - z0; return { x0, z0, x1, z1, along, wd, zone: along ? [x0, z0 - wd, x1, z1 + wd] : [x0 - wd, z0, x1 + wd, z1] }; });
+  const WARDS = A.wards.map(([a, b, c, d, nx, ny]) => { const x0 = a, z0 = -d, x1 = c, z1 = -b, nz = -ny, D = .55; const zone = nx > .5 ? [x1, z0, x1 + D, z1] : nx < -.5 ? [x0 - D, z0, x0, z1] : nz > .5 ? [x0, z1, x1, z1 + D] : [x0, z0 - D, x1, z0]; return { x0, z0, x1, z1, zone }; });
+  const START = (() => { const s = U.spots.entry || U.spots[U.start]; return ctx.PX(s[1], s[2]); })();
+
+  // ---------- state, history, storage
+  const KEY = 'aot-studio:' + uid;
+  let st = { v: 1, items: [], paint: {}, floor: '#ffffff' }, sel = null, past = [], future = [], seq = 1, ver = 0;
+  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && Array.isArray(o.items)) st = { v: 1, items: o.items.filter(ok).map(clean), paint: o.paint || {}, floor: o.floor || '#ffffff' }; } catch { }
+  for (const i of st.items) seq = Math.max(seq, +String(i.id).replace(/\D/g, '') + 1 || seq);
+  function ok(i) { return i && Number.isFinite(+i.x) && Number.isFinite(+i.z) && +i.w > 0 && +i.d > 0 && +i.h >= 0; }
+  function clean(i) { return { id: String(i.id || 'i' + seq++), type: String(i.type || 'box'), shape: String(i.shape || BYTYPE[i.type]?.[7] || 'box'), name: String(i.name || 'Item').slice(0, 80), w: +i.w, d: +i.d, h: +i.h, x: +i.x, z: +i.z, rot: norm(+i.rot || 0), lift: Math.max(0, +i.lift || 0), color: /^#[0-9a-f]{6}$/i.test(i.color) ? i.color : '#bbb2a4', price: i.price === '' || i.price == null || !Number.isFinite(+i.price) ? null : +i.price, url: safeURL(i.url || '') }; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { } };
+  const snap = () => { past.push(JSON.stringify(st)); if (past.length > 80) past.shift(); future = []; };
+  function commit() { ver++; save(); refresh(); }
+  function undo() { if (!past.length) return; future.push(JSON.stringify(st)); st = JSON.parse(past.pop()); if (!item(sel)) sel = null; ver++; save(); applyFinishes(); refresh(); }
+  function redo() { if (!future.length) return; past.push(JSON.stringify(st)); st = JSON.parse(future.pop()); if (!item(sel)) sel = null; ver++; save(); applyFinishes(); refresh(); }
+  const item = id => st.items.find(i => i.id === id);
+
+  // ---------- geometry
+  function corners(i, pad = 0) { const c = Math.cos(rad(i.rot)), s = Math.sin(rad(i.rot)), w = i.w / 2 + pad, d = i.d / 2 + pad; return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [i.x + u * c - v * s, i.z + u * s + v * c]); }
+  const local = (i, x, z) => { const c = Math.cos(rad(i.rot)), s = Math.sin(rad(i.rot)), dx = x - i.x, dz = z - i.z; return [dx * c + dz * s, -dx * s + dz * c]; };
+  const within = (i, x, z, pad = 0) => { const [u, v] = local(i, x, z); return Math.abs(u) <= i.w / 2 + pad && Math.abs(v) <= i.d / 2 + pad; };
+  function overlap(P, Q) { for (const poly of [P, Q]) for (let k = 0; k < 4; k++) { const a = poly[k], b = poly[(k + 1) % 4], nx = b[1] - a[1], nz = a[0] - b[0]; let p0 = 1e9, p1 = -1e9, q0 = 1e9, q1 = -1e9; for (const p of P) { const t = p[0] * nx + p[1] * nz; p0 = Math.min(p0, t); p1 = Math.max(p1, t); } for (const q of Q) { const t = q[0] * nx + q[1] * nz; q0 = Math.min(q0, t); q1 = Math.max(q1, t); } if (p1 <= q0 + 1e-6 || q1 <= p0 + 1e-6) return false; } return true; }
+  const rectPoly = ([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]];
+  const band = (a, b) => (a.lift || 0) < (b.lift || 0) + b.h - .005 && (b.lift || 0) < (a.lift || 0) + a.h - .005;
+  function cells(i, pad = 0) { const P = corners(i, pad), xs = P.map(p => p[0]), zs = P.map(p => p[1]), out = []; for (let x = Math.min(...xs) + CS / 2; x < Math.max(...xs); x += CS) for (let z = Math.min(...zs) + CS / 2; z < Math.max(...zs); z += CS) if (within(i, x, z, pad)) out.push(cellOf(x, z)); return out; }
+
+  // ---------- access: can every room still be reached from the front door?
+  const reachCache = new Map();
+  function reach(skip) {
+    const key = ver + '|' + (skip || ''); if (reachCache.has(key)) return reachCache.get(key); if (reachCache.size > 40) reachCache.clear();
+    const free = baseNav.slice(); for (const i of st.items) if (i.id !== skip && blocks(i)) for (const c of cells(i, .14)) if (c >= 0) free[c] = 0;
+    const seen = new Uint8Array(W * H), q = [], s0 = nearestFree(free, START[0], START[1]); if (s0 >= 0) { seen[s0] = 1; q.push(s0); }
+    while (q.length) { const c = q.pop(), x = c % W; for (const n of [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, c - W, c + W]) if (n >= 0 && n < W * H && free[n] && !seen[n]) { seen[n] = 1; q.push(n); } }
+    const rooms = new Set(); for (const [k, L] of Object.entries(AREAS)) for (const [a, b, c, d] of L) { for (let x = a + CS / 2; x < c && !rooms.has(k); x += CS) for (let z = b + CS / 2; z < d; z += CS) { const n = cellOf(x, z); if (n >= 0 && seen[n]) { rooms.add(k); break; } } }
+    reachCache.set(key, rooms); return rooms;
+  }
+  function nearestFree(free, x, z) { const c = cellOf(x, z); if (c >= 0 && free[c]) return c; for (let r = 1; r < 30; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue; const n = c + di + dj * W; if (n >= 0 && n < W * H && free[n]) return n; } return -1; }
+  const blocks = i => !LOW_WALK.has(i.shape) && (i.lift || 0) < .5;
+
+  // ---------- fit check
+  function check(i, fast = false) {
+    const errors = [], warnings = [], P = corners(i);
+    let wall = 0, fit = 0, n = 0; for (const c of cells(i, -.01)) { n++; if (c < 0 || !inside[c]) wall++; else if (fix[c]) fit++; }
+    if (wall > 0) errors.push(wall > n * .6 ? 'Outside the unit' : 'Crosses a wall');
+    else if (fit > 0 && i.shape !== 'rug' && (i.lift || 0) < 1.7) errors.push('Hits a built-in fitting');
+    if (i.shape !== 'rug') {
+      const hit = st.items.filter(o => o.id !== i.id && o.shape !== 'rug' && band(i, o) && overlap(P, corners(o)));
+      if (hit.length) errors.push('Overlaps ' + hit[0].name + (hit.length > 1 ? ` and ${hit.length - 1} more` : ''));
+      if ((i.lift || 0) < 1.9) { const d = DOORS.filter(q => overlap(P, rectPoly(q.zone))); if (d.length) warnings.push(d.some(q => overlap(P, rectPoly([q.x0, q.z0, q.x1, q.z1]))) ? 'Blocks a doorway' : 'In the swing of a door'); }
+      if ((i.lift || 0) < 1.9 && WARDS.some(q => overlap(P, rectPoly(q.zone)))) warnings.push('Less than 55 cm in front of wardrobe doors');
+    }
+    if (i.lift > 0 && i.shape !== 'tv') warnings.push(`Raised ${cm(i.lift)} cm: check support`);
+    if (!fast && !errors.length && blocks(i)) { const all = reach(), wo = reach(i.id), lost = [...wo].filter(r => !all.has(r)); if (lost.length) warnings.push('Blocks the way into ' + lost.map(name).join(', ')); }
+    return { errors, warnings, level: errors.length ? 'bad' : warnings.length ? 'warn' : 'good', title: errors.length ? 'Does not fit' : warnings.length ? 'Fits with caution' : 'Fits' };
+  }
+
+  // ---------- distance from a point to the nearest wall, fitting or furniture along a direction
+  const solid = (x, z, skip) => { const c = cellOf(x, z); if (c < 0 || !inside[c] || fix[c]) return true; for (const o of st.items) if (o.id !== skip && blocks(o) && within(o, x, z)) return true; return false; };
+  function ray(x, z, dx, dz, max = 9, skip) { for (let t = 0; t <= max; t += .01) if (solid(x + dx * t, z + dz * t, skip)) return t; return max; }
+
+  // ---------- placement: best spot in a room, wall pieces backed onto a wall
+  function bestSpot(spec, r) {
+    if (!AREAS[r]) return null; const [a, b, c, d] = roomBox(r), [ca, cb, cc, cd] = bigRect(r), cx = (ca + cc) / 2, cz = (cb + cd) / 2, wallish = WALLISH.has(spec.shape), out = [];
+    if (spec.shape === 'tv') for (const k of st.items.filter(o => o.type === 'console' && roomAt(o.x, o.z) === r)) { const t = { ...spec, x: k.x - Math.sin(rad(k.rot)) * (-k.d / 2 + .12), z: k.z + Math.cos(rad(k.rot)) * (-k.d / 2 + .12), rot: k.rot, lift: k.h }; if (!check(t, true).errors.length) return t; }
+    const rots = [0, 90, 180, 270];
+    for (const rot of rots) {
+      const t = { ...spec, rot, x: 0, z: 0 }, P = corners(t), ex = Math.max(...P.map(p => Math.abs(p[0]))), ez = Math.max(...P.map(p => Math.abs(p[1])));
+      for (let x = a + ex + .01; x <= c - ex; x += .1) for (let z = b + ez + .01; z <= d - ez; z += .1) {
+        const q = { ...t, x, z }; if (roomAt(x, z) !== r) continue; let score = Math.hypot(x - cx, z - cz) * .15;
+        if (wallish) { const bx = Math.sin(rad(rot)), bz = -Math.cos(rad(rot)); score += ray(x + bx * (spec.d / 2 + .005), z + bz * (spec.d / 2 + .005), bx, bz, 1, q.id) * 4 + (ray(x - bx * (spec.d / 2 + .005), z - bz * (spec.d / 2 + .005), -bx, -bz, 3, q.id) < .7 ? 2 : 0); }
+        out.push([score, q]);
+      }
+    }
+    out.sort((p, q) => p[0] - q[0]); let caution = null;
+    for (const [, q] of out.slice(0, 900)) { const f = check(q, true); if (!f.errors.length) { if (!f.warnings.length) return snapWall(q); caution ??= q; } }
+    return caution && snapWall(caution);
+  }
+  function snapWall(i) { // slide flush against anything within 6 cm, for square-on pieces
+    if (i.rot % 90) return i; const o = { ...i }, ex = i.rot % 180 ? i.d / 2 : i.w / 2, ez = i.rot % 180 ? i.w / 2 : i.d / 2;
+    for (const [dx, dz, e, f] of [[1, 0, ex, ez], [-1, 0, ex, ez], [0, 1, ez, ex], [0, -1, ez, ex]]) {
+      let g = 9; for (const s of [-.8, 0, .8]) { const px = o.x + dx * (e + .002) + (dz ? s * f : 0), pz = o.z + dz * (e + .002) + (dx ? s * f : 0); g = Math.min(g, ray(px, pz, dx, dz, .07, o.id)); }
+      if (g > .004 && g < .07) { o.x += dx * (g - .004); o.z += dz * (g - .004); }
+    }
+    return o;
+  }
+
+  // ---------- 3D furniture
+  const group = new THREE.Group(); group.name = 'studio'; scene.add(group);
+  const matCache = new Map();
+  function mat(hex, r, rough = .72, metal = 0) { const k = hex + r + rough + metal; if (matCache.has(k)) return matCache.get(k); const m = new THREE.MeshStandardNodeMaterial({ color: hex, roughness: rough, metalness: metal }); if (probeT[r]) m.envNode = pmremTexture(probeT[r]); matCache.set(k, m); return m; }
+  const shade = (hex, f) => { const c = new THREE.Color(hex); c.offsetHSL(0, 0, f); return '#' + c.getHexString(); };
+  const shTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), d = g.createImageData(64, 64); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = Math.max(0, Math.abs(x - 31.5) / 32 * 1.25 - .25), v = Math.max(0, Math.abs(y - 31.5) / 32 * 1.25 - .25), a = Math.max(0, 1 - Math.hypot(u, v) * 1.6); d.data.set([255 * a * a, 0, 0, 255], (y * 64 + x) * 4); } g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t; })();
+  const shMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); shMat.colorNode = color(0x000000); shMat.opacityNode = texture(shTex).r.mul(.42);
+  const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 28), SPH = new THREE.IcosahedronGeometry(1, 2), PLANE = new THREE.PlaneGeometry(1, 1);
+  function build(i, r) {
+    const g = new THREE.Group(), M = mat(i.color, r), L = mat(shade(i.color, .1), r, .85), D = mat('#3a302a', r, .5), Wt = mat('#efebe4', r, .9), K = mat('#1c1d1f', r, .3, .2), w = i.w, d = i.d, h = i.h;
+    const bx = (m, sx, sy, sz, x, y, z, ry = 0) => { const o = new THREE.Mesh(BOX, m); o.scale.set(Math.max(sx, .002), Math.max(sy, .002), Math.max(sz, .002)); o.position.set(x, y + sy / 2, z); o.rotation.y = ry; g.add(o); return o; };
+    const cy = (m, rr, hh, x, y, z) => { const o = new THREE.Mesh(CYL, m); o.scale.set(rr, hh, rr); o.position.set(x, y + hh / 2, z); g.add(o); return o; };
+    const legs = (hh, ins = .06, s = .04, m = D) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(m, s, hh, s, sx * (w / 2 - ins), 0, sz * (d / 2 - ins)); };
+    const fronts = (n, z0, z1) => { for (let k = 1; k < n; k++) bx(D, .006, z1 - z0 - .02, .004, -w / 2 + w * k / n, z0 + .01, d / 2 + .001); };
+    switch (i.shape) {
+      case 'sofa': case 'armchair': case 'sectional': {
+        const arm = Math.min(.16, w * .18), back = Math.min(.2, d * .24), seatD = i.shape === 'sectional' ? Math.min(.95, d) : d; legs(.08, .06, .04); bx(M, w, .24, seatD, 0, .08, -d / 2 + seatD / 2);
+        for (const s of [-1, 1]) bx(M, arm, .62 - .08, seatD, s * (w / 2 - arm / 2), .08, -d / 2 + seatD / 2);
+        bx(M, w - 2 * arm, h - .08, back, 0, .08, -d / 2 + back / 2); const n = i.shape === 'armchair' ? 1 : w > 1.9 ? 3 : 2, cw = (w - 2 * arm) / n;
+        for (let k = 0; k < n; k++) { bx(L, cw - .015, .13, seatD - back - .02, -w / 2 + arm + cw * (k + .5), .32, -d / 2 + back + (seatD - back) / 2); bx(L, cw - .02, h - .5, .14, -w / 2 + arm + cw * (k + .5), .45, -d / 2 + back + .07); }
+        if (i.shape === 'sectional') { const cw2 = Math.min(.95, w * .4); bx(M, cw2, .24, d - seatD, w / 2 - cw2 / 2, .08, d / 2 - (d - seatD) / 2); bx(L, cw2 - arm - .02, .13, d - seatD, w / 2 - arm - (cw2 - arm) / 2, .32, d / 2 - (d - seatD) / 2); bx(M, arm, .54, d - seatD, w / 2 - arm / 2, .08, d / 2 - (d - seatD) / 2); }
+        break;
+      }
+      case 'table': case 'desk': bx(M, w, .03, d, 0, h - .03, 0); legs(h - .03, .05, .045, i.shape === 'desk' ? D : M); if (i.shape === 'desk') bx(M, w - .12, .25, .02, 0, h - .3, -d / 2 + .06); break;
+      case 'round': { const rr = Math.min(w, d) / 2; cy(M, rr, .03, 0, h - .03, 0); cy(D, .04, h - .03, 0, 0, 0); cy(D, rr * .45, .02, 0, 0, 0); break; }
+      case 'chair': legs(.45, .04, .03); bx(M, w, .05, d * .92, 0, .44, d * .04); bx(M, w * .94, h - .49, .035, 0, .49, -d / 2 + .04); break;
+      case 'stool': cy(M, w / 2, .04, 0, h - .04, 0); legs(h - .04, .07, .025); break;
+      case 'bench': bx(M, w, .04, d, 0, h - .04, 0); for (const s of [-1, 1]) bx(M, .04, h - .04, d * .9, s * (w / 2 - .1), 0, 0); break;
+      case 'bed': case 'crib': {
+        const mh = i.shape === 'crib' ? .5 : .35; legs(.06, .06, .05); bx(M, w, mh - .06, d, 0, .06, 0); bx(Wt, w - .06, .2, d - .12, 0, mh, .03); bx(M, w, h, .08, 0, 0, -d / 2 + .04);
+        if (i.shape === 'crib') { for (const s of [-1, 1]) bx(M, .03, h - mh, d - .1, s * (w / 2 - .015), mh, .02); bx(M, w, h - .2, .03, 0, .2, d / 2 - .015); break; }
+        bx(L, w - .04, .07, d * .6, 0, mh + .2, d / 2 - d * .3 - .03); const np = w > 1.3 ? 2 : 1; for (let k = 0; k < np; k++) bx(Wt, w / np - .14, .12, .34, -w / 2 + w / np * (k + .5), mh + .2, -d / 2 + .3); break;
+      }
+      case 'bunk': for (const yy of [.2, h - .55]) { bx(M, w, .1, d, 0, yy, 0); bx(Wt, w - .06, .16, d - .08, 0, yy + .1, 0); } for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(M, .06, h, .06, sx * (w / 2 - .03), 0, sz * (d / 2 - .03)); for (const s of [-1, 1]) bx(M, .03, .2, d - .1, s * (w / 2 - .015), h - .3, 0); break;
+      case 'cabinet': case 'wardrobe': case 'fridge': case 'appliance': case 'box': {
+        const base = i.shape === 'cabinet' && h < 1.2 ? .08 : i.shape === 'wardrobe' ? .06 : 0; if (base) legs(base, .05, .04); bx(i.shape === 'fridge' ? mat(i.color, r, .3, .5) : M, w, h - base, d, 0, base, 0);
+        if (i.shape === 'cabinet') fronts(Math.max(1, Math.round(w / .5)), base, h); if (i.shape === 'wardrobe') { fronts(2, base, h); for (const s of [-1, 1]) bx(D, .015, .3, .02, s * .05, h * .48, d / 2 + .01); }
+        if (i.shape === 'fridge') { bx(D, w, .006, .004, 0, h * .62, d / 2 + .001); for (const yy of [h * .7, h * .3]) bx(D, .02, .3, .03, -w / 2 + .06, yy, d / 2 + .015); }
+        if (i.shape === 'appliance') { const o = cy(K, Math.min(w, h) * .3, .01, 0, 0, d / 2 + .005); o.rotation.x = Math.PI / 2; o.position.y = h * .45; }
+        break;
+      }
+      case 'shelf': for (const s of [-1, 1]) bx(M, .025, h, d, s * (w / 2 - .0125), 0, 0); bx(M, w, h, .01, 0, 0, -d / 2 + .005); for (let y = 0; y <= h - .02; y += Math.max(.3, (h - .02) / Math.round(h / .36))) bx(M, w - .05, .02, d - .01, 0, y, .005); bx(M, w, .02, d, 0, h - .02, 0); break;
+      case 'office': cy(K, .3, .03, 0, .03, 0); cy(K, .025, .42, 0, .06, 0); bx(M, w * .8, .08, d * .78, 0, .46, 0); bx(M, w * .76, h - .58, .06, 0, .58, -d * .36); break;
+      case 'tv': bx(K, w, h, Math.min(d, .05), 0, 0, 0); bx(mat('#0c0d10', r, .08), w - .02, h - .02, .002, 0, .01, Math.min(d, .05) / 2 + .001); if (!(i.lift > 0)) for (const s of [-1, 1]) bx(K, .05, .04, .25, s * w * .38, -.0, 0); break;
+      case 'rug': bx(M, w, Math.max(h, .008), d, 0, 0, 0); break;
+      case 'plant': { const pr = Math.min(w, d) * .36; cy(mat('#d9d2c6', r, .8), pr, Math.min(.35, h * .3), 0, 0, 0); for (let k = 0; k < 6; k++) { const o = new THREE.Mesh(SPH, mat(shade(i.color, (k % 3 - 1) * .05), r, .8)); const a = k * 2.4, rr = Math.min(w, d) * .3; o.scale.setScalar(rr * (.8 + (k % 2) * .3)); o.position.set(Math.cos(a) * rr * .6, h * (.55 + .12 * (k % 3)), Math.sin(a) * rr * .6); g.add(o); } break; }
+      case 'lamp': cy(D, .14, .03, 0, 0, 0); cy(D, .012, h - .3, 0, .03, 0); { const sh = new THREE.Mesh(new THREE.CylinderGeometry(.12, .18, .3, 24, 1, true), mat('#f3ead8', r, .9)); sh.material.side = THREE.DoubleSide; sh.position.y = h - .15; g.add(sh); } break;
+      case 'mirror': bx(D, w, h, d, 0, 0, 0); bx(mat('#dfe4e6', r, .03, 1), w - .04, h - .04, .002, 0, .02, d / 2 + .001); break;
+      default: bx(M, w, h, d, 0, 0, 0);
+    }
+    if (i.shape !== 'rug') { const s = new THREE.Mesh(PLANE, shMat); s.rotation.x = -Math.PI / 2; s.scale.set(w + .3, d + .3, 1); s.position.y = .004; s.renderOrder = 1; g.add(s); }
+    g.position.set(i.x, i.lift || 0, i.z); g.rotation.y = -rad(i.rot); g.traverse(o => { o.userData.sid = i.id; });
+    return g;
+  }
+  const built = new Map(); let box3 = null;
+  function sync3D() {
+    const keep = new Set();
+    for (const i of st.items) { const r = roomAt(i.x, i.z) || 'living', k = JSON.stringify([i.shape, i.w, i.d, i.h, i.color, i.lift, r]); keep.add(i.id); let b = built.get(i.id); if (!b || b.k !== k) { if (b) group.remove(b.g); b = { k, g: build(i, r) }; built.set(i.id, b); group.add(b.g); } b.g.position.set(i.x, i.lift || 0, i.z); b.g.rotation.y = -rad(i.rot); }
+    for (const [id, b] of built) if (!keep.has(id)) { group.remove(b.g); built.delete(id); }
+    if (box3) { group.remove(box3); box3 = null; } const s = item(sel);
+    if (s && design) { const f = check(s, true), e = new THREE.LineSegments(new THREE.EdgesGeometry(BOX), new THREE.LineBasicNodeMaterial({ color: f.level === 'bad' ? 0xd04a3a : f.level === 'warn' ? 0xe0a03a : 0xe0653a, depthTest: false, transparent: true })); e.scale.set(s.w + .02, Math.max(s.h, .02) + .02, s.d + .02); e.position.set(s.x, (s.lift || 0) + Math.max(s.h, .02) / 2, s.z); e.rotation.y = -rad(s.rot); e.renderOrder = 9; box3 = e; group.add(e); }
+    // walking avoids furniture
+    ctx.nav.set(baseNav); for (const i of st.items) if (blocks(i)) for (const c of cells(i, .14)) if (c >= 0) ctx.nav[c] = 0;
+    ctx.dirty();
+  }
+
+  // ---------- finishes: wall paint per room, floor tone
+  function applyFinishes() { for (const [r, u] of Object.entries(ctx.paint)) u.value.set(st.paint[r] || ctx.paintBase); ctx.floor.value.set(st.floor || '#ffffff'); ctx.dirty(); }
+
+  // ---------- UI shell
+  const root = document.createElement('div'); root.id = 'studio'; root.innerHTML = `
+  <section id="splan" aria-label="Floor plan editor"><div class="pbar"><b>Plan</b><span id="sroom"></span><span class="sp"></span>
+    <button id="sundo" title="Undo (Ctrl+Z)">Undo</button><button id="sredo" title="Redo (Ctrl+Y)">Redo</button><button id="smeasure" aria-pressed="false" title="Show clear floor widths under the pointer">Measure</button><button id="sfit" title="Fit the whole plan">Fit</button></div>
+    <svg id="ssvg" tabindex="0"><g id="sbg"></g><g id="sitems"></g><g id="sover"></g></svg><p id="stip"></p></section>
+  <aside id="spanel"><nav class="tabs" role="tablist"><button data-tab="add" role="tab">Add</button><button data-tab="item" role="tab">Item</button><button data-tab="list" role="tab">List</button><button data-tab="finish" role="tab">Finishes</button><button id="sflip" class="narrow" aria-pressed="false">Plan</button></nav>
+    <div data-pane="add"><input id="sq" type="search" placeholder="Search furniture" aria-label="Search furniture"><p class="note">Sizes are W × D × H in cm. Click one to place it in <b id="sinto">the living room</b>, then drag it on the plan.</p><div id="scat"></div>
+      <details id="scustom"><summary>Add your own piece</summary><label>Paste the product's size details<textarea id="cpaste" rows="3" placeholder="e.g. W210 x D88 x H83 cm, or Width 160 cm Depth 75 cm Height 74 cm"></textarea></label><button id="cparse" class="ghost">Read sizes</button><p id="cmsg" class="note"></p>
+        <label>Name<input id="cname" placeholder="e.g. Linen 3-seater sofa"></label><label>Shape<select id="cshape">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+        <div class="row3"><label>W cm<input id="cw" type="number" min="1" inputmode="decimal"></label><label>D cm<input id="cd" type="number" min="1" inputmode="decimal"></label><label>H cm<input id="ch" type="number" min="0" inputmode="decimal"></label></div>
+        <div class="row2"><label>Colour<input id="ccol" type="color" value="#b9ab98"></label><label>Price S$<input id="cprice" type="number" min="0" inputmode="decimal"></label></div><label>Product page<input id="curl" type="url" placeholder="https://"></label><button id="cadd" class="main">Add and find a spot</button></details></div>
+    <div data-pane="item"><div id="sinsp"></div></div>
+    <div data-pane="list"><div id="slist"></div></div>
+    <div data-pane="finish"><div id="sfin"></div></div>
+  </aside>`;
+  document.body.append(root);
+  const svg = $('#ssvg'), bg = $('#sbg'), lay = $('#sitems'), over = $('#sover'), NS = 'http://www.w3.org/2000/svg';
+  let design = false, tab = 'add', vb = null, measure = false, target = 'living';
+
+  // static plan: floor, walls, fittings, doors, wardrobe fronts, room labels
+  {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), im = g.createImageData(W, H), near = new Uint8Array(W * H), R = 7;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (inside[j * W + i]) for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) { const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < W && b < H) near[b * W + a] = 1; }
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const c = j * W + i, o = ((H - 1 - j) * W + i) * 4; const v = inside[c] ? (fix[c] ? [196, 184, 168, 255] : [249, 246, 240, 255]) : near[c] ? [74, 66, 60, 255] : [0, 0, 0, 0]; im.data.set(v, o); }
+    g.putImageData(im, 0, 0);
+    let s = `<image href="${cv.toDataURL()}" x="0" y="${-H * CS}" width="${W * CS}" height="${H * CS}" preserveAspectRatio="none" style="image-rendering:pixelated"/>`;
+    for (const q of WARDS) s += `<rect class="wz" x="${q.zone[0]}" y="${q.zone[1]}" width="${q.zone[2] - q.zone[0]}" height="${q.zone[3] - q.zone[1]}"/><rect class="wr" x="${q.x0}" y="${q.z0}" width="${q.x1 - q.x0}" height="${q.z1 - q.z0}"/>`;
+    for (const q of DOORS) { s += `<rect class="dz" x="${q.zone[0]}" y="${q.zone[1]}" width="${q.zone[2] - q.zone[0]}" height="${q.zone[3] - q.zone[1]}"/><rect class="dr" x="${q.x0}" y="${q.z0}" width="${q.x1 - q.x0}" height="${q.z1 - q.z0}"/>`; }
+    for (const r of Object.keys(AREAS)) { const [a, b, c, d] = bigRect(r), sz = (c - a > .9 && d - b > .9) ? `<tspan x="${(a + c) / 2}" dy=".2">${(c - a).toFixed(2)} × ${(d - b).toFixed(2)} m</tspan>` : ''; s += `<text class="rl" x="${(a + c) / 2}" y="${(b + d) / 2 - (sz ? .08 : 0)}">${esc(name(r))}${sz}</text>`; }
+    bg.innerHTML = s;
+  }
+  const full = (() => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const L of Object.values(AREAS)) for (const [a, b, c, d] of L) { x0 = Math.min(x0, a); z0 = Math.min(z0, b); x1 = Math.max(x1, c); z1 = Math.max(z1, d); } return [x0 - .5, z0 - .5, x1 - x0 + 1, z1 - z0 + 1]; })();
+  const setVB = v => { vb = v; svg.setAttribute('viewBox', v.join(' ')); };
+  function fitView() { const r = svg.getBoundingClientRect(); if (!r.width) return; const [x, z, w, h] = full, k = Math.max(w / r.width, h / r.height); setVB([x + w / 2 - r.width * k / 2, z + h / 2 - r.height * k / 2, r.width * k, r.height * k]); }
+  const toPlan = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+
+  // items on the plan
+  function drawItems() {
+    const s = item(sel); let out = '', labels = '';
+    for (const i of [...st.items].sort((a, b) => (a.shape === 'rug' ? -1 : 0) - (b.shape === 'rug' ? -1 : 0) || (a.lift || 0) - (b.lift || 0))) {
+      const f = check(i, true), w = i.w, d = i.d, on = i.id === sel; let deco = '';
+      if (i.shape === 'bed' || i.shape === 'bunk') deco = `<rect class="ln" x="${-w / 2 + .06}" y="${-d / 2 + .1}" width="${w - .12}" height=".3" rx=".05"/><line class="ln" x1="${-w / 2}" y1="${-d / 2 + d * .4}" x2="${w / 2}" y2="${-d / 2 + d * .4}"/>`;
+      else if (/sofa|armchair|sectional/.test(i.shape)) { const a = Math.min(.16, w * .18), b = Math.min(.2, d * .24); deco = `<path class="ln" d="M${-w / 2 + a} ${d / 2}V${-d / 2 + b}H${w / 2 - a}V${d / 2}"/>`; }
+      else if (i.shape === 'wardrobe') deco = `<path class="ln" d="M${-w / 2} ${-d / 2}L${w / 2} ${d / 2}M${w / 2} ${-d / 2}L${-w / 2} ${d / 2}"/>`;
+      else if (i.shape === 'chair' || i.shape === 'office') deco = `<line class="ln" x1="${-w / 2}" y1="${-d / 2 + .06}" x2="${w / 2}" y2="${-d / 2 + .06}"/>`;
+      const body = /round|stool|plant|lamp/.test(i.shape) ? `<ellipse class="body" rx="${w / 2}" ry="${d / 2}"/>` : `<rect class="body" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" rx="${i.shape === 'rug' ? .02 : .03}"/>`;
+      const fs = Math.max(.07, Math.min(.13, Math.min(w, d) * .22));
+      const vert = (i.rot % 180 === 90) !== (w < d), lab = Math.min(w, d) > .32 || on ? `<text class="nm" x="${i.x}" y="${i.z}" dy="${fs * .35}" style="font-size:${fs}px" transform="rotate(${vert ? -90 : 0} ${i.x} ${i.z})">${esc(i.name.length > 18 && Math.max(w, d) < 1 ? i.name.slice(0, 16) + '…' : i.name)}</text>` : '';
+      labels += lab;
+      out += `<g class="it ${f.level}${on ? ' sel' : ''}${i.shape === 'rug' ? ' rug' : ''}" data-id="${i.id}" transform="translate(${i.x} ${i.z}) rotate(${i.rot})" style="--c:${i.color}">${body}${deco}<path class="front" d="M${-.06} ${d / 2 - .002}L0 ${d / 2 + .06}L.06 ${d / 2 - .002}Z"/>${on ? `<line class="hl" x1="0" y1="${-d / 2}" x2="0" y2="${-d / 2 - .3}"/><circle class="rot" cx="0" cy="${-d / 2 - .34}" r=".07"/>` : ''}</g>`;
+    }
+    lay.innerHTML = out + `<g class="labels">${labels}</g>`;
+    if (s) { const f = check(s, true), P = corners(s), zs = P.map(p => p[1]); over.innerHTML = `<text class="dim" x="${s.x}" y="${Math.max(...zs) + .2}">${cm(s.w)} × ${cm(s.d)} cm · ${f.title}</text>`; } else if (!measure) over.innerHTML = '';
+  }
+
+  // ---------- plan interaction
+  let drag = null;
+  svg.addEventListener('pointerdown', e => {
+    if (e.button > 0) return; svg.setPointerCapture(e.pointerId); const [x, z] = toPlan(e), g = e.target.closest('.it'), rotH = e.target.classList.contains('rot');
+    if (rotH && sel) { snap(); drag = { kind: 'rot', id: sel }; return; }
+    if (g) { const i = item(g.dataset.id); select(i.id); snap(); drag = { kind: 'move', id: i.id, dx: i.x - x, dz: i.z - z, moved: false }; return; }
+    drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: vb.slice(), moved: false }; const r = roomAt(x, z); if (r) setTarget(r);
+  });
+  svg.addEventListener('pointermove', e => {
+    const [x, z] = toPlan(e);
+    if (!drag) { if (measure) showMeasure(x, z); return; }
+    if (drag.kind === 'pan') { const r = svg.getBoundingClientRect(), k = vb[2] / r.width; if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3) drag.moved = true; setVB([drag.vb[0] - (e.clientX - drag.x) * k, drag.vb[1] - (e.clientY - drag.y) * k, vb[2], vb[3]]); return; }
+    const i = item(drag.id); if (!i) return;
+    if (drag.kind === 'rot') { const a = Math.atan2(x - i.x, -(z - i.z)) * 180 / Math.PI; i.rot = norm(e.altKey ? a : Math.round(a / 15) * 15); }
+    else { drag.moved = true; i.x = x + drag.dx; i.z = z + drag.dz; if (!e.altKey) Object.assign(i, snapWall(i)); }
+    drawItems(); sync3D(); if (measure) showMeasure(x, z);
+  });
+  const endDrag = () => { if (!drag) return; const d = drag; drag = null; if (d.kind === 'pan') { if (!d.moved) select(null); return; } if (d.kind === 'move' && !d.moved) { past.pop(); return; } commit(); };
+  svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
+  svg.addEventListener('wheel', e => { e.preventDefault(); const [x, z] = toPlan(e), k = Math.exp(Math.sign(e.deltaY) * .12), w = Math.min(full[2] * 3, Math.max(1, vb[2] * k)), f = w / vb[2]; setVB([x - (x - vb[0]) * f, z - (z - vb[1]) * f, vb[2] * f, vb[3] * f]); }, { passive: false });
+  function showMeasure(x, z) {
+    const c = cellOf(x, z); if (c < 0 || !inside[c] || fix[c]) { over.innerHTML = ''; return; } let s = '';
+    const l = ray(x, z, -1, 0), r = ray(x, z, 1, 0), u = ray(x, z, 0, -1), d = ray(x, z, 0, 1);
+    s += `<line class="ms" x1="${x - l}" y1="${z}" x2="${x + r}" y2="${z}"/><line class="ms" x1="${x}" y1="${z - u}" x2="${x}" y2="${z + d}"/>`;
+    s += `<text class="mt" x="${x + (r - l) / 2}" y="${z - .06}">${cm(l + r)} cm</text><text class="mt" x="${x + .06}" y="${z + (d - u) / 2}" style="text-anchor:start">${cm(u + d)} cm</text>`;
+    over.innerHTML = s;
+  }
+
+  // ---------- selection, editing
+  function select(id) { sel = id; if (id) setTab('item'); refresh(); }
+  function setTarget(r) { if (!AREAS[r]) return; target = r; $('#sinto').textContent = name(r).toLowerCase().startsWith('bed') || /room|kitchen|balcony/i.test(name(r)) ? 'the ' + name(r).toLowerCase() : name(r); $('#sroom').textContent = name(r); }
+  function add(spec, r = target) {
+    snap(); const i = clean({ ...spec, id: 'i' + seq++, x: 0, z: 0, rot: 0 }); const p = bestSpot(i, r);
+    if (p) Object.assign(i, p); else { const [a, b, c, d] = bigRect(r); i.x = (a + c) / 2; i.z = (b + d) / 2; }
+    st.items.push(i); sel = i.id; setTab('item'); commit(); return i;
+  }
+  const fromCat = (t, extra = {}) => { const c = BYTYPE[t]; return { type: t, name: c[1], w: c[3], d: c[4], h: c[5], color: c[6], shape: c[7], lift: c[8] || 0, ...extra }; };
+  function mutate(f, history = true) { const i = item(sel); if (!i) return; if (history) snap(); f(i); Object.assign(i, clean(i)); commit(); }
+  function remove(id = sel) { if (!item(id)) return; snap(); st.items = st.items.filter(i => i.id !== id); if (sel === id) sel = null; commit(); }
+  function duplicate() { const i = item(sel); if (!i) return; const c = { ...i }; delete c.id; const n = add(c, roomAt(i.x, i.z) || target); if (n) { } }
+  function lookAt(i) { // stand in the same room, in front of the piece if there is space, and look at it
+    const r = roomAt(i.x, i.z), want = Math.max(1.5, Math.max(i.w, i.d) * 1.1); let best = null;
+    for (let k = 0; k < 16; k++) {
+      const a = rad(i.rot) + k * Math.PI / 8, dx = -Math.sin(a), dz = Math.cos(a), e = Math.abs(i.w / 2 * Math.cos(k * Math.PI / 8)) + Math.abs(i.d / 2 * Math.sin(k * Math.PI / 8)) + .05;
+      const free = ray(i.x + dx * e, i.z + dz * e, dx, dz, want + .4, i.id) - .35; if (free < .4) continue; const t = Math.min(free, want), px = i.x + dx * (e + t), pz = i.z + dz * (e + t);
+      const score = t - (k === 0 ? 0 : k === 1 || k === 15 ? .15 : .5) - (roomAt(px, pz) === r ? 0 : 1); if (!best || score > best[0]) best = [score, px, pz];
+    }
+    if (best) ctx.look(best[1], best[2], i.x, i.z, (i.lift || 0) + Math.min(i.h, 1) / 2);
+  }
+
+  // ---------- panel content
+  function setTab(t) { tab = t; for (const b of root.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t); for (const p of root.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== t; }
+  root.querySelector('.tabs').addEventListener('click', e => { const t = e.target.dataset.tab; if (t) { setTab(t); refresh(); } });
+  function renderCat() {
+    const q = $('#sq').value.trim().toLowerCase(), groups = {};
+    for (const c of CAT) if (!q || (c[1] + ' ' + c[2]).toLowerCase().includes(q)) (groups[c[2]] ||= []).push(c);
+    $('#scat').innerHTML = Object.entries(groups).map(([g, L]) => `<h4>${g}</h4><div class="cards">${L.map(c => `<button data-add="${c[0]}"><i style="background:${c[6]}"></i><span>${esc(c[1])}<small>${cm(c[3])} × ${cm(c[4])} × ${cm(c[5])}</small></span></button>`).join('')}</div>`).join('') || '<p class="note">Nothing matches. Add your own piece below.</p>';
+  }
+  $('#sq').addEventListener('input', renderCat);
+  $('#scat').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) { const i = add(fromCat(b.dataset.add)); flash(i); } });
+  function flash(i) { const f = check(i); $('#stip').textContent = f.level === 'bad' ? `No clear spot for ${i.name} in ${name(target)}. It is placed in the middle: move it, or try another room.` : `${i.name} placed in ${name(roomAt(i.x, i.z) || target)}. Drag to move it; R rotates, Delete removes.`; }
+
+  function renderInspector() {
+    const i = item(sel), P = $('#sinsp');
+    if (!i) { P.innerHTML = '<p class="note">Select a piece on the plan or in the 3D view to change its size, position, rotation or colour.</p>'; return; }
+    const f = check(i), r = roomAt(i.x, i.z);
+    P.innerHTML = `<div class="fit ${f.level}"><b>${f.title}</b>${[...f.errors, ...f.warnings].map(t => `<span>${esc(t)}</span>`).join('')}</div>
+      <label>Name<input id="iname" value="${esc(i.name)}" maxlength="80"></label>
+      <div class="row3"><label>W cm<input id="iw" type="number" min="1" value="${cm(i.w)}"></label><label>D cm<input id="id" type="number" min="1" value="${cm(i.d)}"></label><label>H cm<input id="ih" type="number" min="0" value="${cm(i.h)}"></label></div>
+      <div class="row2"><label>Raised cm<input id="ilift" type="number" min="0" value="${cm(i.lift || 0)}"></label><label>Rotation °<input id="irot" type="number" value="${i.rot}"></label></div>
+      <div class="btns"><button data-r="-15">↶ 15°</button><button data-r="15">↷ 15°</button><button data-r="90">Turn 90°</button></div>
+      <div class="row2"><label>Colour<input id="icol" type="color" value="${i.color}"></label><label>Price S$<input id="iprice" type="number" min="0" value="${i.price ?? ''}"></label></div>
+      <label>Product page<input id="iurl" type="url" value="${esc(i.url)}" placeholder="https://"></label>${i.url ? `<a class="ext" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">Open product page ↗</a>` : ''}
+      <label>Room<select id="iroom">${Object.keys(AREAS).filter(k => AREAS[k].length).map(k => `<option value="${k}"${k === r ? ' selected' : ''}>${esc(name(k))}</option>`).join('')}</select></label>
+      <div class="btns"><button id="ibest">Find best spot</button><button id="ilook">Show in 3D</button></div>
+      <div class="btns"><button id="idup">Duplicate</button><button id="idel" class="danger">Delete</button></div>
+      <p class="note">Shapes are simple stand-ins at the size you give, not the maker's model. Measure on site before you buy.</p>`;
+    const num = (id, k, s = .01) => P.querySelector(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= 0) mutate(i => { i[k] = k === 'rot' ? norm(v) : Math.max(k === 'lift' || k === 'h' ? 0 : .02, v * s); }); else renderInspector(); });
+    num('#iw', 'w'); num('#id', 'd'); num('#ih', 'h'); num('#ilift', 'lift'); num('#irot', 'rot', 1);
+    P.querySelector('#iname').addEventListener('change', e => mutate(i => { i.name = e.target.value.trim() || i.name; }));
+    P.querySelector('#icol').addEventListener('input', e => { const i = item(sel); i.color = e.target.value; sync3D(); drawItems(); });
+    P.querySelector('#icol').addEventListener('change', e => mutate(i => { i.color = e.target.value; }, false));
+    P.querySelector('#iprice').addEventListener('change', e => mutate(i => { i.price = e.target.value === '' ? null : +e.target.value; }));
+    P.querySelector('#iurl').addEventListener('change', e => mutate(i => { i.url = safeURL(e.target.value.trim()); }));
+    P.querySelector('#iroom').addEventListener('change', e => { const r = e.target.value, p = bestSpot(i, r); mutate(i => { if (p) Object.assign(i, p); else { const [a, b, c, d] = bigRect(r); i.x = (a + c) / 2; i.z = (b + d) / 2; } }); });
+    for (const b of P.querySelectorAll('[data-r]')) b.onclick = () => mutate(i => { i.rot = norm(i.rot + +b.dataset.r); });
+    P.querySelector('#ibest').onclick = () => { const p = bestSpot({ ...i }, r || target); if (p) mutate(i => Object.assign(i, p)); else $('#stip').textContent = 'No clear spot in this room at this size.'; };
+    P.querySelector('#ilook').onclick = () => lookAt(i); P.querySelector('#idup').onclick = duplicate; P.querySelector('#idel').onclick = () => remove();
+  }
+
+  function renderList() {
+    const by = {}; for (const i of st.items) (by[roomAt(i.x, i.z) || 'other'] ||= []).push(i);
+    const known = st.items.filter(i => i.price != null), total = known.reduce((a, i) => a + i.price, 0);
+    $('#slist').innerHTML = `<div class="sum"><div><b>${st.items.length}</b>pieces</div><div><b>S$${total.toLocaleString('en-SG', { maximumFractionDigits: 0 })}</b>${known.length < st.items.length ? `known prices (${known.length} of ${st.items.length})` : 'total'}</div></div>
+      ${Object.entries(by).map(([r, L]) => `<h4>${esc(r === 'other' ? 'Not in a room' : name(r))}</h4>${L.map(i => { const f = check(i, true); return `<button class="li ${f.level}${i.id === sel ? ' on' : ''}" data-sel="${i.id}"><i style="background:${i.color}"></i><span>${esc(i.name)}<small>${cm(i.w)} × ${cm(i.d)} × ${cm(i.h)} cm${f.level !== 'good' ? ' · ' + f.title : ''}</small></span><em>${i.price != null ? 'S$' + i.price.toLocaleString('en-SG') : ''}</em></button>`; }).join('')}`).join('') || '<p class="note">Nothing placed yet. Add pieces from the Add tab, or start from a suggested layout.</p>'}
+      <div class="btns"><button id="lstart">Suggested layout</button><button id="lcopy"${st.items.length ? '' : ' disabled'}>Copy list</button><button id="lcsv"${st.items.length ? '' : ' disabled'}>Download CSV</button></div>
+      <div class="btns"><button id="lexp"${st.items.length ? '' : ' disabled'}>Export design</button><button id="limp">Import design</button><button id="lclr" class="danger"${st.items.length ? '' : ' disabled'}>Remove all</button></div>
+      <p class="note">Your design is saved in this browser only. Export it to keep a copy or share it.</p>`;
+    const L = $('#slist');
+    L.onclick = e => { const b = e.target.closest('[data-sel]'); if (b) select(b.dataset.sel); };
+    $('#lstart').onclick = starter; $('#lclr').onclick = () => { if (confirm('Remove all placed furniture from this unit?')) { snap(); st.items = []; sel = null; commit(); } };
+    const rows = () => [['Room', 'Item', 'Width cm', 'Depth cm', 'Height cm', 'Price S$', 'Link'], ...st.items.map(i => [name(roomAt(i.x, i.z) || ''), i.name, cm(i.w), cm(i.d), cm(i.h), i.price ?? '', i.url])];
+    $('#lcopy').onclick = () => navigator.clipboard?.writeText(rows().map(r => r.join('\t')).join('\n')).then(() => { $('#stip').textContent = 'Shopping list copied.'; });
+    $('#lcsv').onclick = () => download(`${uid}-shopping-list.csv`, rows().map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n'), 'text/csv');
+    $('#lexp').onclick = () => download(`${uid}-design.json`, JSON.stringify({ unit: uid, ...st }, null, 1), 'application/json');
+    $('#limp').onclick = () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = async () => { try { const o = JSON.parse(await f.files[0].text()); if (!Array.isArray(o.items)) throw 0; if (o.unit && o.unit !== uid && !confirm(`This design was made for ${o.unit.toUpperCase()}. Load it into ${uid.toUpperCase()} anyway?`)) return; snap(); st = { v: 1, items: o.items.filter(ok).map(clean), paint: o.paint || {}, floor: o.floor || '#ffffff' }; sel = null; applyFinishes(); commit(); } catch { alert('That file is not a design exported from this studio.'); } }; f.click(); };
+  }
+  function download(n, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+  // put a piece at a spot relative to another: u across, v forward (towards the anchor's front), extra rotation
+  const rel = (a, u, v, dr = 0) => { const c = Math.cos(rad(a.rot)), s = Math.sin(rad(a.rot)); return { x: a.x + u * c - v * s, z: a.z + u * s + v * c, rot: norm(a.rot + dr) }; };
+  const fits = i => !check(i, true).errors.length;
+  function put(t, r, at) { // place next to something if that fits, otherwise the best free spot in the room
+    const i = clean({ ...fromCat(t), id: 'i' + seq++, x: 0, z: 0 });
+    for (const p of at || []) { Object.assign(i, p); if (roomAt(i.x, i.z) === r && fits(i)) { st.items.push(i); return i; } }
+    const p = bestSpot(i, r); if (!p || check(p, true).errors.length) return null; Object.assign(i, p); st.items.push(i); return i;
+  }
+  function starter() {
+    if (st.items.length && !confirm('Add a suggested layout on top of what is placed?')) return;
+    snap(); const n0 = st.items.length, has = r => AREAS[r] && AREAS[r].length;
+    if (has('living')) {
+      const tv = put('console', 'living');
+      if (tv) { put('tv55', 'living', [{ ...rel(tv, 0, -tv.d / 2 + .12), lift: tv.h }]);
+        const sofa = put('sofa3', 'living', [3.1, 3, 2.9, 2.8, 2.7, 2.6, 2.5, 2.4, 2.3, 2.2, 2.1].map(v => rel(tv, 0, v, 180)));
+        if (sofa) { const gap = Math.hypot(sofa.x - tv.x, sofa.z - tv.z), mid = (tv.d / 2 + gap - sofa.d / 2) / 2; put('coffee', 'living', [rel(tv, 0, mid), rel(tv, 0, mid + .1)]); } }
+      else put('sofa3', 'living');
+      const dr = has('dining') ? 'dining' : 'living', tb = put('dining4', dr);
+      if (tb) for (const [u, v, a] of [[-.35, -1, 0], [.35, -1, 0], [-.35, 1, 180], [.35, 1, 180]]) put('chair', dr, [rel(tb, u, v * (tb.d / 2 + .12), a), rel(tb, u, v * (tb.d / 2 + .06), a)]);
+    }
+    for (const r of ['master', 'jmaster']) if (has(r)) { const b = put('queen', r); if (b) for (const s of [-1, 1]) put('night', r, [rel(b, s * (b.w / 2 + .25), -b.d / 2 + .21), rel(b, s * (b.w / 2 + .27), -b.d / 2 + .21)]); }
+    for (const r of ['bed2', 'bed3', 'bed4', 'bed5']) if (has(r)) { put('ssingle', r); const d = put('desk', r); if (d) put('office', r, [rel(d, 0, d.d / 2 + .1, 180), rel(d, 0, d.d / 2, 180)]); }
+    if (has('study')) { const d = put('desk', 'study'); if (d) put('office', 'study', [rel(d, 0, d.d / 2 + .1, 180)]); }
+    if (has('kitchen')) put('fridge', 'kitchen');
+    if (has('balcony')) { const t = put('otable', 'balcony'); if (t) for (const s of [-1, 1]) put('ochair', 'balcony', [rel(t, s * .62, 0, s * 90), rel(t, 0, s * .62, s > 0 ? 180 : 0)]); }
+    sel = null; commit(); setTab('list'); refresh(); $('#stip').textContent = `Placed ${st.items.length - n0} pieces where they fit. Move or swap anything; Undo takes the whole layout away.`;
+  }
+
+  function renderFinishes() {
+    const rooms = Object.keys(AREAS).filter(r => DRY.has(r) && ctx.paint[r]), r = rooms.includes(target) ? target : rooms[0];
+    $('#sfin').innerHTML = `<h4>Wall paint</h4><label>Room<select id="froom">${rooms.map(k => `<option value="${k}"${k === r ? ' selected' : ''}>${esc(name(k))}</option>`).join('')}</select></label>
+      <div class="sw">${PAINTS.map(([n, c]) => `<button data-paint="${c}" title="${n}" aria-label="${n}" style="background:${c}"${(st.paint[r] || PAINTS[0][1]) === c ? ' aria-pressed="true"' : ''}></button>`).join('')}<label class="cc" title="Custom colour"><input id="fcustom" type="color" value="${st.paint[r] || PAINTS[0][1]}"></label></div>
+      <div class="btns"><button id="fall">Use on every room</button><button id="freset">Back to developer white</button></div>
+      <h4>Floor tone</h4><div class="sw">${FLOORS.map(([n, c]) => `<button data-floor="${c}" title="${n}" aria-label="${n}" style="background:${c === '#ffffff' ? '#d3c6b4' : c}"${(st.floor || '#ffffff') === c ? ' aria-pressed="true"' : ''}></button>`).join('')}</div>
+      <p class="note">Colours preview on the existing lighting, so deep colours look brighter than they will on site. Kitchen and bathroom tiles stay as the developer supplies them.</p>`;
+    const F = $('#sfin'), cur = () => F.querySelector('#froom').value;
+    F.querySelector('#froom').onchange = e => { target = e.target.value; renderFinishes(); };
+    const paint = (rs, c) => { snap(); for (const k of rs) { if (c === PAINTS[0][1]) delete st.paint[k]; else st.paint[k] = c; } applyFinishes(); commit(); };
+    for (const b of F.querySelectorAll('[data-paint]')) b.onclick = () => paint([cur()], b.dataset.paint);
+    F.querySelector('#fcustom').onchange = e => paint([cur()], e.target.value);
+    F.querySelector('#fall').onclick = () => paint(rooms, st.paint[cur()] || PAINTS[0][1]); F.querySelector('#freset').onclick = () => paint(rooms, PAINTS[0][1]);
+    for (const b of F.querySelectorAll('[data-floor]')) b.onclick = () => { snap(); st.floor = b.dataset.floor; applyFinishes(); commit(); };
+  }
+
+  // custom pieces
+  $('#cparse').onclick = () => { const o = parseSize($('#cpaste').value); if (o.name) $('#cname').value = o.name.slice(0, 80); for (const [k, id] of [['w', '#cw'], ['d', '#cd'], ['h', '#ch']]) if (o[k]) $(id).value = Math.round(o[k] * 1000) / 10; if (o.price != null) $('#cprice').value = o.price; const got = ['w', 'd', 'h'].filter(k => o[k]); $('#cmsg').textContent = got.length ? `Read ${got.map(k => ({ w: 'width', d: 'depth', h: 'height' })[k]).join(', ')}. Check the order and units against the product page.` : 'No sizes found. Type them in below.'; };
+  $('#cadd').onclick = () => { const w = +$('#cw').value, d = +$('#cd').value, h = +$('#ch').value; if (!(w > 0 && d > 0 && h >= 0)) { $('#cmsg').textContent = 'Enter the width, depth and height in cm.'; return; } const shape = $('#cshape').value, i = add({ type: 'custom', shape, name: $('#cname').value.trim() || SHAPES[shape], w: w / 100, d: d / 100, h: h / 100, color: $('#ccol').value, price: $('#cprice').value === '' ? null : +$('#cprice').value, url: $('#curl').value.trim(), lift: shape === 'tv' ? .45 : 0 }); flash(i); };
+
+  // ---------- 3D picking and dragging (design mode only)
+  const rc = new THREE.Raycaster(), m2 = new THREE.Vector2(); let drag3 = null;
+  function pick3(e) { const r = el.getBoundingClientRect(); m2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); rc.setFromCamera(m2, ctx.cam); const h = rc.intersectObjects(group.children, true).find(x => x.object.userData.sid && x.object.type === 'Mesh' && x.object.material !== shMat); return h ? h.object.userData.sid : null; }
+  function floor3(e) { const r = el.getBoundingClientRect(); m2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); rc.setFromCamera(m2, ctx.cam); const d = rc.ray.direction, o = rc.ray.origin; if (d.y > -.01) return null; const t = -o.y / d.y; return [o.x + d.x * t, o.z + d.z * t]; }
+  const view = $('#view');
+  view.addEventListener('pointerdown', e => { if (!design || e.button > 0) return; const id = pick3(e); if (!id) return; e.stopPropagation(); select(id); const p = floor3(e), i = item(id); if (!p) return; snap(); drag3 = { id, dx: i.x - p[0], dz: i.z - p[1], moved: false, pid: e.pointerId }; view.setPointerCapture(e.pointerId); }, true);
+  view.addEventListener('pointermove', e => { if (!drag3) return; e.stopPropagation(); const p = floor3(e), i = item(drag3.id); if (!p || !i) return; drag3.moved = true; i.x = p[0] + drag3.dx; i.z = p[1] + drag3.dz; if (!e.altKey) Object.assign(i, snapWall(i)); sync3D(); drawItems(); }, true);
+  const up3 = e => { if (!drag3) return; e.stopPropagation(); const d = drag3; drag3 = null; if (!d.moved) past.pop(); else commit(); }; view.addEventListener('pointerup', up3, true); view.addEventListener('pointercancel', up3, true);
+
+  // ---------- keyboard
+  addEventListener('keydown', e => {
+    if (!design || e.target.closest?.('input,textarea,select')) return; const k = e.key;
+    if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+    if (!sel || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); remove(); }
+    else if (k === 'r' || k === 'R') { e.preventDefault(); e.stopImmediatePropagation(); mutate(i => { i.rot = norm(i.rot + (e.shiftKey ? -90 : 90)); }); }
+    else if (k === 'Escape') select(null);
+    else if (document.activeElement === svg && k.startsWith('Arrow')) { e.preventDefault(); e.stopImmediatePropagation(); const s = e.shiftKey ? .1 : .01; mutate(i => { if (k === 'ArrowLeft') i.x -= s; if (k === 'ArrowRight') i.x += s; if (k === 'ArrowUp') i.z -= s; if (k === 'ArrowDown') i.z += s; }); }
+  }, true);
+  $('#sundo').onclick = undo; $('#sredo').onclick = redo; $('#sfit').onclick = fitView;
+  $('#smeasure').onclick = () => { measure = !measure; $('#smeasure').setAttribute('aria-pressed', measure); if (!measure) over.innerHTML = ''; $('#stip').textContent = measure ? 'Move the pointer over the floor to see the clear width and length, up to walls, built-ins and furniture.' : ''; };
+  $('#sflip').onclick = () => { const p = document.body.classList.toggle('plan3d'); $('#sflip').setAttribute('aria-pressed', p); if (p) requestAnimationFrame(fitView); ctx.size(); };
+
+  // ---------- refresh everything after a change
+  function refresh() {
+    drawItems(); sync3D(); $('#sundo').disabled = !past.length; $('#sredo').disabled = !future.length;
+    if (tab === 'item') renderInspector(); if (tab === 'list') renderList(); if (tab === 'finish') renderFinishes();
+    $('#dcount').textContent = st.items.length ? st.items.length : '';
+  }
+  function setDesign(on) {
+    design = on; document.body.classList.toggle('design', on); $('#design').setAttribute('aria-pressed', on); ctx.size();
+    if (on) { setTarget(AREAS[ctx.room()] ? ctx.room() : 'living'); requestAnimationFrame(() => { if (!vb || vb[2] < .5) fitView(); }); renderCat(); setTab(st.items.length ? 'list' : 'add'); }
+    else { sel = null; } refresh();
+  }
+  $('#design').onclick = () => setDesign(!design);
+  addEventListener('resize', () => { if (design && vb) { const r = svg.getBoundingClientRect(), k = vb[2] / (svg._w || r.width); svg._w = r.width; setVB([vb[0], vb[1], r.width * k, r.height * k]); } });
+  setTarget('living'); applyFinishes(); renderCat(); setTab('add'); refresh();
+  return { setDesign, get items() { return st.items; }, check, bestSpot, add: (t, r) => add(fromCat(t), r), select, state: () => st };
+}
