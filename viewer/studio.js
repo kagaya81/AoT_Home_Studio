@@ -214,6 +214,20 @@ export function initStudio(ctx) {
   const shTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), d = g.createImageData(64, 64); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = Math.max(0, Math.abs(x - 31.5) / 32 * 1.25 - .25), v = Math.max(0, Math.abs(y - 31.5) / 32 * 1.25 - .25), a = Math.max(0, 1 - Math.hypot(u, v) * 1.6); d.data.set([255 * a * a, 0, 0, 255], (y * 64 + x) * 4); } g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t; })();
   const shMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); shMat.colorNode = color(0x000000); shMat.opacityNode = texture(shTex).r.mul(.42);
   const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 28), SPH = new THREE.IcosahedronGeometry(1, 2), PLANE = new THREE.PlaneGeometry(1, 1);
+  // rounded box of a given size (metres) with edge radius r, cached; the simple shapes are built from these so they read as soft furniture, not blocks
+  const RBG = new Map(), RSEG = 3;
+  function rboxGeo(sx, sy, sz, r) {
+    r = Math.max(0, Math.min(r, sx / 2 - .0005, sy / 2 - .0005, sz / 2 - .0005)); const key = [sx, sy, sz, r].map(v => v.toFixed(3)).join('|'); if (RBG.has(key)) return RBG.get(key);
+    const n = 2 * RSEG + 1, g = new THREE.BoxGeometry(1, 1, 1, n, n, n), P = g.attributes.position, N = g.attributes.normal, S = [sx, sy, sz], c = [0, 0, 0];
+    for (let v = 0; v < P.count; v++) {
+      for (let a = 0; a < 3; a++) { const h = S[a] / 2, k = Math.round((P.getComponent(v, a) + .5) * n); c[a] = k <= RSEG ? -h + r * k / RSEG : k >= n - RSEG ? h - r * (n - k) / RSEG : -h + r + (2 * h - 2 * r) * (k - RSEG) / (n - 2 * RSEG); }
+      let dx = 0, dy = 0, dz = 0; const q = c.map((x, a) => { const h = S[a] / 2 - r, cl = Math.max(-h, Math.min(h, x)); return [cl, x - cl]; }); [dx, dy, dz] = q.map(t => t[1]); const l = Math.hypot(dx, dy, dz) || 1;
+      if (r > 0) { P.setXYZ(v, q[0][0] + dx / l * r, q[1][0] + dy / l * r, q[2][0] + dz / l * r); N.setXYZ(v, dx / l, dy / l, dz / l); } else P.setXYZ(v, c[0], c[1], c[2]);
+    }
+    g.computeBoundingSphere(); RBG.set(key, g); return g;
+  }
+  const TCY = new Map(); const tcyGeo = (r0, r1) => { const k = (r1 / Math.max(r0, 1e-4)).toFixed(2); if (!TCY.has(k)) TCY.set(k, new THREE.CylinderGeometry(+k, 1, 1, 24)); return TCY.get(k); };   // tapered cylinder, unit bottom radius
+  const TOR = new THREE.TorusGeometry(1, .06, 8, 32);
   function build(i, r) {
     if (i.model && CATI[i.model]) {
       const g = new THREE.Group(), e = CATI[i.model], inner = new THREE.Group(); inner.scale.set(i.w / e.w, Math.max(i.h, .01) / Math.max(e.h, .01), i.d / e.d); g.add(inner);
@@ -221,46 +235,101 @@ export function initStudio(ctx) {
       const s = new THREE.Mesh(PLANE, shMat); s.rotation.x = -Math.PI / 2; s.scale.set(i.w + .25, i.d + .25, 1); s.position.y = .004; s.renderOrder = 1; g.add(s);
       g.position.set(i.x, i.lift || 0, i.z); g.rotation.y = -rad(i.rot); g.traverse(o => { o.userData.sid = i.id; }); return g;
     }
-    const g = new THREE.Group(), M = mat(i.color, r), L = mat(shade(i.color, .1), r, .85), D = mat('#3a302a', r, .5), Wt = mat('#efebe4', r, .9), K = mat('#1c1d1f', r, .3, .2), w = i.w, d = i.d, h = i.h;
+    const g = new THREE.Group(), w = i.w, d = i.d, h = i.h, C = i.color;
+    // materials: the piece's own colour for the body, a lighter tone for cushions and fronts, walnut and black metal for legs and handles
+    const M = mat(C, r, .82), L = mat(shade(C, .06), r, .9), A = mat(shade(C, -.16), r, .88), D = mat('#5a4334', r, .5), Wt = mat('#eeeae3', r, .92), Lin = mat('#e4ddd1', r, .95),
+      K = mat('#1f1f22', r, .35, .4), St = mat('#c9ccce', r, .28, .8), F = mat(shade(C, .03), r, .6);
     const bx = (m, sx, sy, sz, x, y, z, ry = 0) => { const o = new THREE.Mesh(BOX, m); o.scale.set(Math.max(sx, .002), Math.max(sy, .002), Math.max(sz, .002)); o.position.set(x, y + sy / 2, z); o.rotation.y = ry; g.add(o); return o; };
+    const rb = (m, sx, sy, sz, x, y, z, rr = .01, rx = 0) => { const o = new THREE.Mesh(rboxGeo(Math.max(sx, .004), Math.max(sy, .004), Math.max(sz, .004), rr), m); o.position.set(x, y + sy / 2, z); o.rotation.x = rx; g.add(o); return o; };
     const cy = (m, rr, hh, x, y, z) => { const o = new THREE.Mesh(CYL, m); o.scale.set(rr, hh, rr); o.position.set(x, y + hh / 2, z); g.add(o); return o; };
-    const legs = (hh, ins = .06, s = .04, m = D) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(m, s, hh, s, sx * (w / 2 - ins), 0, sz * (d / 2 - ins)); };
-    const fronts = (n, z0, z1) => { for (let k = 1; k < n; k++) bx(D, .006, z1 - z0 - .02, .004, -w / 2 + w * k / n, z0 + .01, d / 2 + .001); };
+    const tc = (m, r0, r1, hh, x, y, z) => { const o = new THREE.Mesh(tcyGeo(r0, r1), m); o.scale.set(r0, hh, r0); o.position.set(x, y + hh / 2, z); g.add(o); return o; };
+    const ring = (m, rr, x, y, z, flat = true) => { const o = new THREE.Mesh(TOR, m); o.scale.setScalar(rr); o.position.set(x, y, z); if (flat) o.rotation.x = Math.PI / 2; g.add(o); return o; };
+    const legs = (hh, ins = .07, r0 = .022, m = D) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) tc(m, r0 * .65, r0, hh, sx * (w / 2 - ins), 0, sz * (d / 2 - ins)); };   // tapered, narrow at the floor
+    const pull = (x, y, z, len = .12, vert = true) => vert ? rb(K, .012, len, .018, x, y - len / 2, z, .005) : rb(K, len, .012, .018, x, y, z, .005);
+    const doors = (n, y0, y1, handles = true) => { const dw = w / n; for (let k = 0; k < n; k++) { const x = -w / 2 + dw * (k + .5); rb(F, dw - .008, y1 - y0 - .012, .016, x, y0 + .006, d / 2 + .002, .004); if (handles) pull(x + (k % 2 ? -1 : 1) * (dw / 2 - .05) * (n === 1 ? 1 : k < n / 2 ? 1 : -1), Math.min(y1 - .1, y0 + (y1 - y0) * .62), d / 2 + .018, Math.min(.16, (y1 - y0) * .3)); } };
+    const drawers = (rows, cols, y0, y1) => { const dh = (y1 - y0) / rows, dw = w / cols; for (let a = 0; a < rows; a++) for (let b = 0; b < cols; b++) { const x = -w / 2 + dw * (b + .5), y = y0 + dh * a; rb(F, dw - .008, dh - .01, .016, x, y + .005, d / 2 + .002, .004); pull(x, y + dh / 2, d / 2 + .018, Math.min(.16, dw * .35), false); } };
     switch (i.shape) {
       case 'sofa': case 'armchair': case 'sectional': {
-        const arm = Math.min(.16, w * .18), back = Math.min(.2, d * .24), seatD = i.shape === 'sectional' ? Math.min(.95, d) : d; legs(.08, .06, .04); bx(M, w, .24, seatD, 0, .08, -d / 2 + seatD / 2);
-        for (const s of [-1, 1]) bx(M, arm, .62 - .08, seatD, s * (w / 2 - arm / 2), .08, -d / 2 + seatD / 2);
-        bx(M, w - 2 * arm, h - .08, back, 0, .08, -d / 2 + back / 2); const n = i.shape === 'armchair' ? 1 : w > 1.9 ? 3 : 2, cw = (w - 2 * arm) / n;
-        for (let k = 0; k < n; k++) { bx(L, cw - .015, .13, seatD - back - .02, -w / 2 + arm + cw * (k + .5), .32, -d / 2 + back + (seatD - back) / 2); bx(L, cw - .02, h - .5, .14, -w / 2 + arm + cw * (k + .5), .45, -d / 2 + back + .07); }
-        if (i.shape === 'sectional') { const cw2 = Math.min(.95, w * .4); bx(M, cw2, .24, d - seatD, w / 2 - cw2 / 2, .08, d / 2 - (d - seatD) / 2); bx(L, cw2 - arm - .02, .13, d - seatD, w / 2 - arm - (cw2 - arm) / 2, .32, d / 2 - (d - seatD) / 2); bx(M, arm, .54, d - seatD, w / 2 - arm / 2, .08, d / 2 - (d - seatD) / 2); }
+        const arm = Math.min(.17, w * .19), back = Math.min(.22, d * .26), seatD = i.shape === 'sectional' ? Math.min(.95, d) : d, zc = -d / 2 + seatD / 2, lh = .1, ah = Math.min(.62, h - .08);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) tc(D, .014, .022, lh, sx * (w / 2 - .07), 0, -d / 2 + seatD / 2 + sz * (seatD / 2 - .07));
+        rb(M, w, .2, seatD, 0, lh, zc, .035);
+        for (const s of [-1, 1]) rb(M, arm, ah - lh, seatD, s * (w / 2 - arm / 2), lh, zc, .06);
+        rb(M, w - 2 * arm + .02, h - lh, back, 0, lh, -d / 2 + back / 2, .06);
+        const n = i.shape === 'armchair' ? 1 : w > 1.9 ? 3 : 2, cw = (w - 2 * arm) / n, sd = seatD - back - .02;
+        for (let k = 0; k < n; k++) { const x = -w / 2 + arm + cw * (k + .5); rb(L, cw - .012, .15, sd, x, lh + .18, -d / 2 + back + sd / 2 + .01, .055); rb(L, cw - .02, h - lh - .36, .17, x, lh + .33, -d / 2 + back + .08, .07, -.14); }
+        if (i.shape === 'sectional') { const cw2 = Math.min(.95, w * .4), ext = d - seatD, ze = d / 2 - ext / 2; for (const sx of [-1, 1]) tc(D, .014, .022, lh, w / 2 - cw2 / 2 + sx * (cw2 / 2 - .07), 0, d / 2 - .07); rb(M, cw2, .2, ext + .05, w / 2 - cw2 / 2, lh, ze - .025, .035); rb(L, cw2 - arm - .015, .15, ext, w / 2 - arm - (cw2 - arm) / 2, lh + .18, ze, .055); rb(M, arm, ah - lh, ext + .05, w / 2 - arm / 2, lh, ze - .025, .06); }
+        if (i.shape !== 'armchair') for (const s of [-1, 1]) { const o = rb(A, .4, .38, .13, s * (w / 2 - arm - .26), lh + .3, -d / 2 + back + .2, .06, -.25); o.rotation.y = s * .25; o.rotation.z = s * .08; }
         break;
       }
-      case 'table': case 'desk': bx(M, w, .03, d, 0, h - .03, 0); legs(h - .03, .05, .045, i.shape === 'desk' ? D : M); if (i.shape === 'desk') bx(M, w - .12, .25, .02, 0, h - .3, -d / 2 + .06); break;
-      case 'round': { const rr = Math.min(w, d) / 2; cy(M, rr, .03, 0, h - .03, 0); cy(D, .04, h - .03, 0, 0, 0); cy(D, rr * .45, .02, 0, 0, 0); break; }
-      case 'chair': legs(.45, .04, .03); bx(M, w, .05, d * .92, 0, .44, d * .04); bx(M, w * .94, h - .49, .035, 0, .49, -d / 2 + .04); break;
-      case 'stool': cy(M, w / 2, .04, 0, h - .04, 0); legs(h - .04, .07, .025); break;
-      case 'bench': bx(M, w, .04, d, 0, h - .04, 0); for (const s of [-1, 1]) bx(M, .04, h - .04, d * .9, s * (w / 2 - .1), 0, 0); break;
+      case 'table': case 'desk': {
+        const t = .035; rb(M, w, t, d, 0, h - t, 0, .012);
+        if (i.shape === 'desk') { for (const s of [-1, 1]) rb(D, .035, h - t, d - .08, s * (w / 2 - .04), 0, 0, .008); rb(D, w - .1, .02, .02, 0, .18, -d / 2 + .08, .006); rb(F, .42, .14, d - .1, w / 2 - .29, h - t - .14, 0, .008); pull(w / 2 - .29, h - t - .07, d / 2 - .03, .1, false); rb(M, w - .1, .08, .02, 0, h - t - .08, -d / 2 + .05, .004); }
+        else { rb(M, w - .16, .07, d - .16, 0, h - t - .07, 0, .006); legs(h - t, .08, .025, D); }
+        break;
+      }
+      case 'round': { const rr = Math.min(w, d) / 2, big = rr > .4; cy(M, rr, .035, 0, h - .035, 0); ring(M, rr - .002, 0, h - .0175, 0); if (big) { tc(D, .05, .035, h - .035, 0, 0, 0); tc(D, rr * .45, rr * .42, .025, 0, 0, 0); } else { tc(K, .018, .018, h - .035, 0, 0, 0); tc(K, rr * .6, rr * .55, .015, 0, 0, 0); } break; }
+      case 'chair': { legs(.43, .05, .018); rb(M, w, .045, d * .86, 0, .43, d * .05, .015); rb(L, w - .04, .04, d * .8, 0, .47, d * .07, .02); for (const s of [-1, 1]) tc(D, .012, .012, h - .45, s * (w / 2 - .05), .45, -d / 2 + .05); const bk = rb(M, w * .92, Math.min(.3, h * .35), .035, 0, h - Math.min(.3, h * .35), -d / 2 + .04, .015, -.1); bk.position.z -= .01; break; }
+      case 'stool': { const rr = w / 2; cy(L, rr, .05, 0, h - .05, 0); ring(L, rr - .003, 0, h - .025, 0); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, o = tc(K, .011, .013, h - .05, Math.cos(a) * rr * .62, 0, Math.sin(a) * rr * .62); o.rotation.set(Math.sin(a) * .1, 0, -Math.cos(a) * .1); } ring(K, rr * .62, 0, h * .32, 0).scale.setScalar(rr * .66); break; }
+      case 'bench': { rb(M, w, .045, d, 0, h - .045, 0, .012); rb(L, w - .06, .04, d - .04, 0, h, 0, .018); for (const s of [-1, 1]) { rb(D, .04, h - .045, d * .86, s * (w / 2 - .12), 0, 0, .008); } rb(D, w - .28, .03, .03, 0, .12, 0, .006); break; }
       case 'bed': case 'crib': {
-        const mh = i.shape === 'crib' ? .5 : .35; legs(.06, .06, .05); bx(M, w, mh - .06, d, 0, .06, 0); bx(Wt, w - .06, .2, d - .12, 0, mh, .03); bx(M, w, h, .08, 0, 0, -d / 2 + .04);
-        if (i.shape === 'crib') { for (const s of [-1, 1]) bx(M, .03, h - mh, d - .1, s * (w / 2 - .015), mh, .02); bx(M, w, h - .2, .03, 0, .2, d / 2 - .015); break; }
-        bx(L, w - .04, .07, d * .6, 0, mh + .2, d / 2 - d * .3 - .03); const np = w > 1.3 ? 2 : 1; for (let k = 0; k < np; k++) bx(Wt, w / np - .14, .12, .34, -w / 2 + w / np * (k + .5), mh + .2, -d / 2 + .3); break;
-      }
-      case 'bunk': for (const yy of [.2, h - .55]) { bx(M, w, .1, d, 0, yy, 0); bx(Wt, w - .06, .16, d - .08, 0, yy + .1, 0); } for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(M, .06, h, .06, sx * (w / 2 - .03), 0, sz * (d / 2 - .03)); for (const s of [-1, 1]) bx(M, .03, .2, d - .1, s * (w / 2 - .015), h - .3, 0); break;
-      case 'cabinet': case 'wardrobe': case 'fridge': case 'appliance': case 'box': {
-        const base = i.shape === 'cabinet' && h < 1.2 ? .08 : i.shape === 'wardrobe' ? .06 : 0; if (base) legs(base, .05, .04); bx(i.shape === 'fridge' ? mat(i.color, r, .3, .5) : M, w, h - base, d, 0, base, 0);
-        if (i.shape === 'cabinet') fronts(Math.max(1, Math.round(w / .5)), base, h); if (i.shape === 'wardrobe') { fronts(2, base, h); for (const s of [-1, 1]) bx(D, .015, .3, .02, s * .05, h * .48, d / 2 + .01); }
-        if (i.shape === 'fridge') { bx(D, w, .006, .004, 0, h * .62, d / 2 + .001); for (const yy of [h * .7, h * .3]) bx(D, .02, .3, .03, -w / 2 + .06, yy, d / 2 + .015); }
-        if (i.shape === 'appliance') { const o = cy(K, Math.min(w, h) * .3, .01, 0, 0, d / 2 + .005); o.rotation.x = Math.PI / 2; o.position.y = h * .45; }
+        if (i.shape === 'crib') { const mh = .3; legs(.08, .04, .02, M); rb(M, w, .05, d, 0, .08, 0, .01); rb(Wt, w - .06, .1, d - .06, 0, .13, 0, .035); for (const sx of [-1, 1]) for (const sz of [-1, 1]) rb(M, .04, h, .04, sx * (w / 2 - .02), 0, sz * (d / 2 - .02), .01);
+          for (const sz of [-1, 1]) rb(M, w, .035, .035, 0, h - .035, sz * (d / 2 - .02), .01); for (const sx of [-1, 1]) rb(M, .035, .035, d, sx * (w / 2 - .02), h - .035, 0, .01);
+          for (let x = -w / 2 + .08; x < w / 2 - .05; x += .075) for (const sz of [-1, 1]) cy(M, .009, h - mh, x, mh, sz * (d / 2 - .02)); for (let z = -d / 2 + .08; z < d / 2 - .05; z += .075) for (const sx of [-1, 1]) cy(M, .009, h - mh, sx * (w / 2 - .02), mh, z); break; }
+        const mh = .32, hb = .1;
+        legs(.07, .08, .025); rb(M, w, mh - .07 - .1, d - hb, 0, .07, hb / 2, .02);
+        rb(Wt, w - .05, .22, d - hb - .04, 0, mh - .1, hb / 2, .05);
+        rb(Lin, w + .04, .16, (d - hb) * .68, 0, mh - .03, d / 2 - (d - hb) * .34 + .01, .05);   // duvet draped over the mattress edge
+        rb(A, w + .06, .03, .42, 0, mh + .12, d / 2 - .34, .015);
+        rb(M, w + .02, h, hb, 0, 0, -d / 2 + hb / 2, .04); rb(L, w - .08, h - mh - .12, .05, 0, mh + .02, -d / 2 + hb + .02, .035);
+        const np = w > 1.3 ? 2 : 1, pw = Math.min(.7, w / np - .1); for (let k = 0; k < np; k++) rb(Wt, pw, .16, .36, -w / 2 + w / np * (k + .5), mh + .1, -d / 2 + hb + .22, .07, -.45);
         break;
       }
-      case 'shelf': for (const s of [-1, 1]) bx(M, .025, h, d, s * (w / 2 - .0125), 0, 0); bx(M, w, h, .01, 0, 0, -d / 2 + .005); for (let y = 0; y <= h - .02; y += Math.max(.3, (h - .02) / Math.round(h / .36))) bx(M, w - .05, .02, d - .01, 0, y, .005); bx(M, w, .02, d, 0, h - .02, 0); break;
-      case 'office': cy(K, .3, .03, 0, .03, 0); cy(K, .025, .42, 0, .06, 0); bx(M, w * .8, .08, d * .78, 0, .46, 0); bx(M, w * .76, h - .58, .06, 0, .58, -d * .36); break;
-      case 'tv': bx(K, w, h, Math.min(d, .05), 0, 0, 0); bx(mat('#0c0d10', r, .08), w - .02, h - .02, .002, 0, .01, Math.min(d, .05) / 2 + .001); if (!(i.lift > 0)) for (const s of [-1, 1]) bx(K, .05, .04, .25, s * w * .38, -.0, 0); break;
-      case 'rug': bx(M, w, Math.max(h, .008), d, 0, 0, 0); break;
-      case 'plant': { const pr = Math.min(w, d) * .36; cy(mat('#d9d2c6', r, .8), pr, Math.min(.35, h * .3), 0, 0, 0); for (let k = 0; k < 6; k++) { const o = new THREE.Mesh(SPH, mat(shade(i.color, (k % 3 - 1) * .05), r, .8)); const a = k * 2.4, rr = Math.min(w, d) * .3; o.scale.setScalar(rr * (.8 + (k % 2) * .3)); o.position.set(Math.cos(a) * rr * .6, h * (.55 + .12 * (k % 3)), Math.sin(a) * rr * .6); g.add(o); } break; }
-      case 'lamp': cy(D, .14, .03, 0, 0, 0); cy(D, .012, h - .3, 0, .03, 0); { const sh = new THREE.Mesh(new THREE.CylinderGeometry(.12, .18, .3, 24, 1, true), mat('#f3ead8', r, .9)); sh.material.side = THREE.DoubleSide; sh.position.y = h - .15; g.add(sh); } break;
-      case 'mirror': bx(D, w, h, d, 0, 0, 0); bx(mat('#dfe4e6', r, .03, 1), w - .04, h - .04, .002, 0, .02, d / 2 + .001); break;
-      default: bx(M, w, h, d, 0, 0, 0);
+      case 'bunk': {
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) rb(M, .06, h, .06, sx * (w / 2 - .03), 0, sz * (d / 2 - .03), .012);
+        for (const yy of [.18, h - .62]) { for (const sx of [-1, 1]) rb(M, .04, .12, d - .1, sx * (w / 2 - .02), yy, 0, .01); for (const sz of [-1, 1]) rb(M, w - .1, .12, .04, 0, yy, sz * (d / 2 - .02), .01); rb(Wt, w - .1, .15, d - .12, 0, yy + .1, 0, .045); rb(Lin, w - .08, .05, (d - .12) * .6, 0, yy + .24, d / 2 - (d - .12) * .3 - .06, .025); rb(Wt, w - .3, .12, .3, 0, yy + .26, -d / 2 + .25, .05, -.4); }
+        for (const s of [-1, 1]) rb(M, .03, .03, d - .1, s * (w / 2 - .015), h - .16, 0, .01); for (const sz of [-1, 1]) rb(M, w - .1, .03, .03, 0, h - .16, sz * (d / 2 - .02), .01);
+        const lx = w / 2 + .03, z0 = d / 2 - .5; for (const zz of [z0, z0 + .38]) rb(M, .035, h - .25, .035, lx, 0, zz, .01); for (let y = .35; y < h - .35; y += .28) rb(M, .03, .025, .38, lx, y, z0 + .19, .01);
+        break;
+      }
+      case 'cabinet': case 'wardrobe': case 'fridge': case 'appliance': case 'box': {
+        if (i.shape === 'fridge') { const Mf = mat(C, r, .25, .55); rb(Mf, w, h, d, 0, 0, 0, .025); bx(K, w + .002, .006, d * .98, 0, h * .64, .002); if (w > .85) { bx(K, .006, h - .02, .004, 0, .01, d / 2 + .002); for (const sx of [-1, 1]) rb(St, .02, h * .45, .03, sx * .045, h * .3, d / 2 + .03, .008); } else for (const yy of [h * .66, h * .12]) rb(St, .02, h * .26, .03, -w / 2 + .07, yy + .04, d / 2 + .03, .008); break; }
+        if (i.shape === 'appliance') { rb(M, w, h, d, 0, 0, 0, .02); rb(mat(shade(C, -.08), r, .5), w - .02, .1, .01, 0, h - .13, d / 2, .004); const rr = Math.min(w, h) * .3, y = h * .44; ring(St, rr, 0, y, d / 2 + .005, false).scale.set(rr, rr, rr * 1.5); const gl = cy(mat('#2a3136', r, .05, .3), rr * .88, .012, 0, y, d / 2); gl.rotation.x = Math.PI / 2; gl.position.set(0, y, d / 2 + .004); cy(K, .02, .015, w / 2 - .1, h - .085, d / 2).rotation.x = Math.PI / 2; break; }
+        if (i.shape === 'box') { rb(M, w, h * .72, d, 0, 0, 0, .02); rb(K, w * .5, .12, .02, 0, h * .5, d / 2, .01); const bt = mat('#9fc3d6', r, .05, .1); bt.transparent = true; bt.opacity = .55; cy(bt, Math.min(w, d) * .38, h * .26, 0, h * .72, 0); cy(bt, .03, .03, 0, h * .98 - .03, 0); break; }
+        const tall = i.shape === 'wardrobe' || h > 1.2, base = i.shape === 'wardrobe' ? .06 : h < 1.2 ? .1 : .05;
+        if (h < 1.2) legs(base, .06, .02, D); else rb(D, w - .06, base, d - .06, 0, 0, -.02, .006);
+        rb(M, w, h - base, d, 0, base, 0, .01);
+        if (i.shape === 'wardrobe') { doors(2, base + .02, h - .02, false); for (const s of [-1, 1]) rb(K, .014, .5, .02, s * .04, h * .42, d / 2 + .02, .006); }
+        else if (i.type === 'dresser' || i.type === 'night') drawers(i.type === 'night' ? 2 : 3, i.type === 'night' ? 1 : w > .9 ? 2 : 1, base + .02, h - .03);
+        else doors(Math.max(1, Math.round(w / .5)), base + .02, h - .03);
+        if (!tall) rb(F, w + .01, .02, d + .01, 0, h - .02, 0, .006);
+        break;
+      }
+      case 'shelf': {
+        for (const s of [-1, 1]) rb(M, .025, h, d, s * (w / 2 - .0125), 0, 0, .006); bx(M, w, h, .01, 0, 0, -d / 2 + .005);
+        const n = Math.max(2, Math.round(h / .36)), step = (h - .02) / n, BK = ['#7a5c48', '#c8b8a0', '#435263', '#a3473a', '#e3dccf', '#5b6b52', '#2f3033', '#c59a54'];
+        for (let k = 0; k <= n; k++) { const y = Math.min(h - .025, k * step); rb(M, w - .05, .025, d - .01, 0, y, .005, .004);
+          if (k < n) { let x = -w / 2 + .05, j = k * 7; while (x < w / 2 - .1) { j++; const bw = .02 + (j * 37 % 5) * .006, bh = Math.min(step - .05, .17 + (j * 53 % 7) * .016); if ((j * 13) % 9 === 0) { x += .08; continue; } rb(mat(BK[j % BK.length], r, .8), bw, bh, d * .7, x + bw / 2, y + .025, .01, .003); x += bw + .003; if ((j * 29) % 11 === 0 && x < w / 2 - .2) { tc(mat('#d8d2c8', r, .4), .045, .03, .14, x + .07, y + .025, 0); x += .16; } } } }
+        break;
+      }
+      case 'office': {
+        for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5, o = rb(K, .3, .025, .045, Math.cos(a) * .15, .05, Math.sin(a) * .15, .01); o.rotation.y = -a; const c = new THREE.Mesh(SPH, K); c.scale.setScalar(.025); c.position.set(Math.cos(a) * .29, .025, Math.sin(a) * .29); g.add(c); }
+        tc(St, .025, .025, .36, 0, .07, 0); rb(M, w * .82, .08, d * .78, 0, .44, .02, .035);
+        rb(K, .05, .05, .2, 0, .44, -d * .32, .015); rb(M, w * .76, h - .6, .07, 0, .6, -d * .37, .035, -.08);
+        for (const s of [-1, 1]) { rb(K, .025, .2, .025, s * (w * .41), .5, .02, .008); rb(K, .05, .025, .24, s * (w * .41), .69, .02, .01); }
+        break;
+      }
+      case 'tv': { const t = Math.min(d, .045); rb(K, w, h, t, 0, 0, 0, .006); bx(mat('#0b0c0f', r, .06), w - .016, h - .016, .002, 0, .008, t / 2 + .001); if (!(i.lift > 0)) { rb(K, .32, .015, .2, 0, 0, 0, .006); rb(K, .06, .1, .03, 0, 0, -.02, .008); } break; }
+      case 'rug': { const t = Math.max(h, .01); rb(M, w, t, d, 0, 0, 0, Math.min(.005, t / 2)); bx(L, w - .16, .002, d - .16, 0, t, 0); bx(M, w - .26, .0025, d - .26, 0, t, 0); break; }
+      case 'plant': {
+        const pr = Math.min(w, d) * .36, ph = Math.min(.36, h * .3); tc(mat('#d6cfc3', r, .7), pr * .75, pr, ph, 0, 0, 0); ring(mat('#d6cfc3', r, .7), pr, 0, ph, 0).scale.setScalar(pr); cy(mat('#4a3a2c', r, 1), pr * .92, .01, 0, ph - .02, 0);
+        const lf = [mat(C, r, .75), mat(shade(C, .06), r, .75), mat(shade(C, -.06), r, .75)], top = h - ph, nL = 22;
+        for (let k = 0; k < nL; k++) { const a = k * 2.399, t = k / nL, len = top * (.32 + .3 * ((k * 7) % 5) / 4), tilt = .25 + .9 * (1 - t) * .6 + (k % 3) * .12;
+          const o = new THREE.Mesh(SPH, lf[k % 3]); o.scale.set(Math.min(w, d) * .09, len / 2, .012); const p = new THREE.Group(); p.position.set(0, ph, 0); p.rotation.set(0, -a, 0); const q = new THREE.Group(); q.rotation.z = tilt; o.position.y = len / 2; q.add(o); p.add(q); q.position.y = top * .1 * t; g.add(p); }
+        break;
+      }
+      case 'lamp': { cy(K, .15, .022, 0, 0, 0); tc(K, .011, .011, h - .3, 0, .022, 0); const sh = new THREE.Mesh(new THREE.CylinderGeometry(.13, .19, .3, 32, 1, true), mat('#f4ecdc', r, .95)); sh.material.side = THREE.DoubleSide; sh.position.y = h - .15; g.add(sh); ring(St, .13, 0, h - .001, 0); const bl = new THREE.Mesh(SPH, new THREE.MeshBasicNodeMaterial({ color: '#fff3d6' })); bl.scale.setScalar(.04); bl.position.y = h - .17; g.add(bl); break; }
+      case 'mirror': { rb(D, w, h, d, 0, 0, 0, .012); bx(mat('#dfe4e6', r, .03, 1), w - .05, h - .05, .002, 0, .025, d / 2 + .001); break; }
+      default: rb(M, w, h, d, 0, 0, 0, .012);
     }
     if (i.shape !== 'rug') { const s = new THREE.Mesh(PLANE, shMat); s.rotation.x = -Math.PI / 2; s.scale.set(w + .3, d + .3, 1); s.position.y = .004; s.renderOrder = 1; g.add(s); }
     g.position.set(i.x, i.lift || 0, i.z); g.rotation.y = -rad(i.rot); g.traverse(o => { o.userData.sid = i.id; });
