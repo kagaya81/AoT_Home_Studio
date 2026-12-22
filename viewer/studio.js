@@ -12,7 +12,8 @@ const CAT = [
   ['coffee', 'Coffee table', 'Living', 1.10, .60, .40, '#b2926e', 'table'], ['side', 'Side table', 'Living', .45, .45, .50, '#a88b6a', 'round'],
   ['console', 'TV console', 'Living', 1.80, .40, .45, '#b7a489', 'cabinet'], ['tv55', '55-inch TV', 'Living', 1.23, .07, .72, '#202326', 'tv', .45],
   ['tv65', '65-inch TV', 'Living', 1.45, .07, .84, '#202326', 'tv', .45], ['shelf', 'Bookshelf', 'Living', .80, .32, 1.80, '#c2ac8c', 'shelf'],
-  ['sideboard', 'Sideboard', 'Living', 1.60, .45, .75, '#a8907a', 'cabinet'], ['lamp', 'Floor lamp', 'Living', .40, .40, 1.60, '#cdbb9c', 'lamp'],
+  ['sideboard', 'Sideboard, modular', 'Living', 1.60, .45, .80, '#a8907a', 'sideboard'], ['tvwall', 'TV wall storage, full height', 'Living', 3.00, .45, 2.40, '#cdbfa9', 'tvwall'],
+  ['sbtop', 'Sideboard with wall cabinets', 'Dining', 1.80, .45, 2.10, '#c9b79c', 'sbtop'], ['wallcab', 'Wall cabinets', 'Storage', 1.80, .35, .70, '#d3c6b2', 'wallcab', 1.50], ['lamp', 'Floor lamp', 'Living', .40, .40, 1.60, '#cdbb9c', 'lamp'],
   ['plant', 'Potted plant', 'Living', .45, .45, 1.20, '#5f7d5c', 'plant'], ['rug', 'Area rug', 'Living', 2.00, 1.40, .01, '#cfc2b0', 'rug'],
   ['dining4', 'Dining table, 4 seats', 'Dining', 1.40, .80, .75, '#b39b7b', 'table'], ['dining6', 'Dining table, 6 seats', 'Dining', 1.80, .90, .75, '#ab9272', 'table'],
   ['round', 'Round dining table', 'Dining', 1.10, 1.10, .75, '#bfa885', 'round'], ['chair', 'Dining chair', 'Dining', .46, .52, .84, '#b5a690', 'chair'],
@@ -29,8 +30,9 @@ const CAT = [
   ['shoe', 'Shoe cabinet', 'Storage', 1.00, .35, 1.00, '#cbbba5', 'cabinet'], ['mirror', 'Floor mirror', 'Storage', .60, .05, 1.70, '#c9c3b8', 'mirror'],
 ];
 const BYTYPE = Object.fromEntries(CAT.map(c => [c[0], c]));
+const TVW_TOP = .62;   // TV wall: top of the floating console, where the TV stands
 const SHAPES = { box: 'Box', sofa: 'Sofa', armchair: 'Armchair', table: 'Table', round: 'Round table', chair: 'Chair', bed: 'Bed', cabinet: 'Cabinet', wardrobe: 'Wardrobe', shelf: 'Shelf', desk: 'Desk', tv: 'TV', fridge: 'Fridge', appliance: 'Appliance', rug: 'Rug', plant: 'Plant', lamp: 'Lamp', mirror: 'Mirror' };
-const WALLISH = new Set(['sofa', 'sectional', 'bed', 'bunk', 'cabinet', 'wardrobe', 'shelf', 'desk', 'fridge', 'appliance', 'mirror', 'crib']);
+const WALLISH = new Set(['sofa', 'sectional', 'bed', 'bunk', 'cabinet', 'wardrobe', 'shelf', 'desk', 'fridge', 'appliance', 'mirror', 'crib', 'sideboard', 'sbtop', 'wallcab', 'tvwall']);
 const LOW_WALK = new Set(['rug']);
 const PAINTS = [['Developer white', '#f3f1ed'], ['Warm white', '#f1ebe0'], ['Linen', '#e8dfd0'], ['Greige', '#d8d0c4'], ['Sage', '#c9d1bf'], ['Mist blue', '#c8d3da'], ['Blush', '#ead6cf'], ['Clay', '#c9a990'], ['Olive', '#8f9473'], ['Charcoal', '#5b5a57']];
 const FLOORS = [['Developer vinyl', '#ffffff'], ['Natural oak', '#f0dcc0'], ['Smoked oak', '#c9b8a6'], ['Ash grey', '#d9d8d5'], ['Walnut', '#9c7a62']];
@@ -126,12 +128,12 @@ export function initStudio(ctx) {
     if (wall > 0) errors.push(wall > n * .6 ? 'Outside the unit' : 'Crosses a wall');
     else if (fit > 0 && i.shape !== 'rug' && (i.lift || 0) < 1.7) errors.push('Hits a built-in fitting');
     if (i.shape !== 'rug') {
-      const hit = st.items.filter(o => o.id !== i.id && o.shape !== 'rug' && band(i, o) && overlap(P, corners(o)));
+      const hit = st.items.filter(o => o.id !== i.id && o.shape !== 'rug' && !(i.shape === 'tv' && o.shape === 'tvwall') && !(o.shape === 'tv' && i.shape === 'tvwall') && band(i, o) && overlap(P, corners(o)));
       if (hit.length) errors.push('Overlaps ' + hit[0].name + (hit.length > 1 ? ` and ${hit.length - 1} more` : ''));
       if ((i.lift || 0) < 1.9) { const d = DOORS.filter(q => overlap(P, rectPoly(q.zone))); if (d.length) errors.push(d.some(q => overlap(P, rectPoly([q.x0, q.z0, q.x1, q.z1]))) ? 'Blocks a doorway' : 'In the door clearance'); }
       if ((i.lift || 0) < 1.9 && WARDS.some(q => overlap(P, rectPoly(q.zone)))) warnings.push('Less than 55 cm in front of wardrobe doors');
     }
-    if (i.lift > 0 && i.shape !== 'tv') warnings.push(`Raised ${cm(i.lift)} cm: check support`);
+    if (i.lift > 0 && i.shape !== 'tv' && i.shape !== 'wallcab') warnings.push(`Raised ${cm(i.lift)} cm: check support`);
     if (!fast && !errors.length && blocks(i)) { const all = reach(), wo = reach(i.id), lost = [...wo].filter(r => !all.has(r)); if (lost.length) warnings.push('Blocks the way into ' + lost.map(name).join(', ')); }
     return { errors, warnings, level: errors.length ? 'bad' : warnings.length ? 'warn' : 'good', title: errors.length ? 'Does not fit' : warnings.length ? 'Fits with caution' : 'Fits' };
   }
@@ -153,7 +155,7 @@ export function initStudio(ctx) {
   // ---------- placement: best spot in a room, wall pieces backed onto a wall
   function bestSpot(spec, r) {
     if (!AREAS[r]) return null; const [a, b, c, d] = roomBox(r), [ca, cb, cc, cd] = bigRect(r), cx = (ca + cc) / 2, cz = (cb + cd) / 2, wallish = WALLISH.has(spec.shape), out = [];
-    if (spec.shape === 'tv') for (const k of st.items.filter(o => o.type === 'console' && roomAt(o.x, o.z) === r)) { const t = { ...spec, x: k.x - Math.sin(rad(k.rot)) * (-k.d / 2 + .12), z: k.z + Math.cos(rad(k.rot)) * (-k.d / 2 + .12), rot: k.rot, lift: k.h }; if (!check(t, true).errors.length) return t; }
+    if (spec.shape === 'tv') for (const k of st.items.filter(o => (o.type === 'console' || o.shape === 'tvwall') && roomAt(o.x, o.z) === r)) { const t = { ...spec, x: k.x - Math.sin(rad(k.rot)) * (-k.d / 2 + .12), z: k.z + Math.cos(rad(k.rot)) * (-k.d / 2 + .12), rot: k.rot, lift: k.shape === 'tvwall' ? TVW_TOP : k.h }; if (!check(t, true).errors.length) return t; }
     const rots = [0, 90, 180, 270], G = solidGrid(spec.id);
     for (const rot of rots) {
       const t = { ...spec, rot, x: 0, z: 0 }, P = corners(t), ex = Math.max(...P.map(p => Math.abs(p[0]))), ez = Math.max(...P.map(p => Math.abs(p[1])));
@@ -304,6 +306,62 @@ export function initStudio(ctx) {
         if (!tall) rb(F, w + .01, .02, d + .01, 0, h - .02, 0, .006);
         break;
       }
+      // generative storage: the number of modules follows the width typed in (about 50-60 cm each)
+      case 'sideboard': case 'sbtop': case 'wallcab': case 'tvwall': {
+        const n = (span, t = .5) => Math.max(1, Math.round(span / t)), T = .018;
+        const pairDoors = k => Array.from({ length: k }, (_, j) => k === 1 ? 'doorL' : j < k / 2 ? 'doorL' : 'doorR');   // handles meet at the centre
+        // one run of modules across [x0,x1], y0..y1, dd deep from the back z0: a carcass per module (hollow when open) and its front
+        const run = (x0, x1, y0, y1, dd, kinds, z0 = -d / 2) => {
+          const k = kinds.length, mw = (x1 - x0) / k, z = z0 + dd, fh = y1 - y0 - .008;
+          kinds.forEach((t, j) => {
+            const a = x0 + mw * j, cx = a + mw / 2, fw = mw - .008;
+            if (t === 'open') {
+              rb(M, mw, T, dd, cx, y0, z0 + dd / 2, .004); rb(M, mw, T, dd, cx, y1 - T, z0 + dd / 2, .004); rb(A, mw - .004, y1 - y0, .01, cx, y0, z0 + .005, .002);
+              for (const s of [-1, 1]) rb(M, T, y1 - y0, dd, cx + s * (mw / 2 - T / 2), y0, z0 + dd / 2, .004);
+              const nS = Math.max(1, Math.round((y1 - y0) / .36)), sh = (y1 - y0 - T) / nS;
+              for (let q = 0; q < nS; q++) { const yb = y0 + T + sh * q; if (q) rb(M, mw - 2 * T, T, dd - .02, cx, yb - T / 2, z0 + dd / 2, .004);
+                const room = sh - T - .03; if (room < .1) continue;
+                if ((j + q) % 2) { tc(mat('#e2dbcf', r, .4), .05, .035, Math.min(.22, room), cx - mw * .12, yb + .002, z0 + dd / 2); rb(mat('#6f6a5e', r, .7), .12, .025, .1, cx + mw * .18, yb, z0 + dd / 2, .006); }
+                else for (let b = 0; b < Math.min(7, Math.floor((mw - .1) / .032)); b++) rb(mat(['#7a5c48', '#c8b8a0', '#435263', '#a3473a', '#e3dccf'][(b + j + q) % 5], r, .8), .026, Math.min(.24, room) - (b % 3) * .025, dd * .6, a + .06 + b * .032, yb, z0 + dd / 2, .003); }
+              return;
+            }
+            rb(M, mw, y1 - y0, dd - .02, cx, y0, z0 + (dd - .02) / 2, .006);
+            if (t === 'drawers') { const rows = fh > .55 ? 3 : fh > .3 ? 2 : 1; for (let q = 0; q < rows; q++) { const yy = y0 + .004 + fh * q / rows; rb(F, fw, fh / rows - .008, .016, cx, yy, z - .018 + .008, .004); pull(cx, yy + fh / rows / 2, z + .004, Math.min(.16, fw * .4), false); } return; }
+            rb(F, fw, fh, .016, cx, y0 + .004, z - .01, .004);
+            if (t === 'flip') { pull(cx, y0 + .05, z + .004, Math.min(.2, fw * .4), false); return; }
+            const side = t === 'doorL' ? 1 : -1, len = Math.min(fh > 1.4 ? .6 : .16, fh * .3), yc = fh > 1.4 ? 1.05 : y1 > 1.4 ? y0 + .06 + len / 2 : y1 - .05 - len / 2;   // wall cabinets: handle low; base: high
+            pull(cx + side * (fw / 2 - .04), yc + len / 2, z + .004, len);
+          });
+        };
+        const led = (x0, x1, y, z) => { const o = new THREE.Mesh(BOX, new THREE.MeshBasicNodeMaterial({ color: '#ffe9c4' })); o.scale.set(x1 - x0 - .04, .006, .012); o.position.set((x0 + x1) / 2, y, z); g.add(o); };
+        const topSlab = (x0, x1, y, dd) => rb(F, x1 - x0 + .01, .025, dd, (x0 + x1) / 2, y - .025, -d / 2 + dd / 2, .006);
+        if (i.shape === 'sideboard') {
+          const base = h < 1.2 ? .14 : .08, k = n(w), kinds = pairDoors(k); if (k >= 3) kinds[Math.floor(k / 2)] = 'drawers'; if (k >= 5) kinds[Math.floor(k / 2) - 1] = 'drawers';
+          legs(base, .07, .02, D); run(-w / 2, w / 2, base, h - .025, d, kinds); topSlab(-w / 2, w / 2, h, d);
+        }
+        if (i.shape === 'wallcab') {
+          const k = n(w), kinds = pairDoors(k); if (k >= 3) kinds[k - 1] = 'open';
+          run(-w / 2, w / 2, 0, h, d, h < .5 ? kinds.map(t => t === 'open' ? t : 'flip') : kinds); led(-w / 2, w / 2, -.004, -d / 2 + .08);
+        }
+        if (i.shape === 'sbtop') {
+          const lowH = Math.min(.86, h * .42), dt = Math.min(.35, d * .8), th = Math.max(0, Math.min(.72, h - lowH - .55)), base = .12, k = n(w);
+          const lk = pairDoors(k); if (k >= 3) lk[Math.floor(k / 2)] = 'drawers'; legs(base, .07, .02, D); run(-w / 2, w / 2, base, lowH - .025, d, lk); topSlab(-w / 2, w / 2, lowH, d);
+          if (th > .2) { const tk = pairDoors(k); if (k >= 3) tk[Math.floor(k / 2)] = 'open'; run(-w / 2, w / 2, h - th, h, dt, tk); led(-w / 2, w / 2, h - th - .004, -d / 2 + .08); }
+        }
+        if (i.shape === 'tvwall') {
+          // tall cupboards at the ends (the inner ones open shelves on wide walls), a floating console and a bridge of flip-up cabinets over the TV, a slatted panel behind it
+          const s = w < 1.9 ? 0 : w >= 4 ? 2 : 1, sw = s ? Math.min(.6, (w - 1.35) / (2 * s)) : 0, xm = w / 2 - s * sw, pl = .08, bH = Math.min(.5, Math.max(.3, (h - TVW_TOP) * .3)), bridge = h - TVW_TOP > .9;
+          for (const sd of [-1, 1]) for (let j = 0; j < s; j++) {
+            const x0 = sd < 0 ? -w / 2 + j * sw : w / 2 - (j + 1) * sw;
+            rb(D, sw - .03, pl, d - .06, x0 + sw / 2, 0, -.02, .004); run(x0, x0 + sw, pl, h, d, [s === 2 && j === 1 ? 'open' : sd < 0 ? 'doorL' : 'doorR']);
+          }
+          const cm_ = n(2 * xm, .6); run(-xm, xm, .2, TVW_TOP, d, Array(cm_).fill(TVW_TOP - .2 < .5 ? 'drawers' : 'drawers'));
+          if (bridge) { run(-xm, xm, h - bH, h, d, Array(cm_).fill('flip')); led(-xm, xm, h - bH - .004, -d / 2 + .1); }
+          const top = bridge ? h - bH : h, Sl = mat(shade(C, -.12), r, .6); rb(A, 2 * xm, top - TVW_TOP, .015, 0, TVW_TOP, -d / 2 + .0075, .002);
+          for (let x = -xm + .03; x < xm - .02; x += .045) rb(Sl, .022, top - TVW_TOP - .01, .018, x, TVW_TOP + .005, -d / 2 + .024, .004);
+        }
+        break;
+      }
       case 'shelf': {
         for (const s of [-1, 1]) rb(M, .025, h, d, s * (w / 2 - .0125), 0, 0, .006); bx(M, w, h, .01, 0, 0, -d / 2 + .005);
         const n = Math.max(2, Math.round(h / .36)), step = (h - .02) / n, BK = ['#7a5c48', '#c8b8a0', '#435263', '#a3473a', '#e3dccf', '#5b6b52', '#2f3033', '#c59a54'];
@@ -393,6 +451,11 @@ export function initStudio(ctx) {
       const f = check(i, true), w = i.w, d = i.d, on = i.id === sel; let deco = '';
       if (i.shape === 'bed' || i.shape === 'bunk') deco = `<rect class="ln" x="${-w / 2 + .06}" y="${-d / 2 + .1}" width="${w - .12}" height=".3" rx=".05"/><line class="ln" x1="${-w / 2}" y1="${-d / 2 + d * .4}" x2="${w / 2}" y2="${-d / 2 + d * .4}"/>`;
       else if (/sofa|armchair|sectional/.test(i.shape)) { const a = Math.min(.16, w * .18), b = Math.min(.2, d * .24); deco = `<path class="ln" d="M${-w / 2 + a} ${d / 2}V${-d / 2 + b}H${w / 2 - a}V${d / 2}"/>`; }
+      else if (/^(sideboard|sbtop|wallcab|tvwall)$/.test(i.shape)) {   // module divisions along the front, as built in 3D
+        let xs = []; if (i.shape === 'tvwall') { const sn = w < 1.9 ? 0 : w >= 4 ? 2 : 1, sw = sn ? Math.min(.6, (w - 1.35) / (2 * sn)) : 0; for (let j = 1; j <= sn; j++) xs.push(-w / 2 + j * sw, w / 2 - j * sw); }
+        else { const k = Math.max(1, Math.round(w / .5)); for (let j = 1; j < k; j++) xs.push(-w / 2 + w * j / k); }
+        deco = xs.map(x => `<line class="ln" x1="${x}" y1="${d / 2 - Math.min(.12, d * .35)}" x2="${x}" y2="${d / 2}"/>`).join('') + `<line class="ln" x1="${-w / 2}" y1="${d / 2 - .02}" x2="${w / 2}" y2="${d / 2 - .02}"/>`;
+      }
       else if (i.shape === 'wardrobe') deco = `<path class="ln" d="M${-w / 2} ${-d / 2}L${w / 2} ${d / 2}M${w / 2} ${-d / 2}L${-w / 2} ${d / 2}"/>`;
       else if (i.shape === 'chair' || i.shape === 'office') deco = `<line class="ln" x1="${-w / 2}" y1="${-d / 2 + .06}" x2="${w / 2}" y2="${-d / 2 + .06}"/>`;
       const body = /round|stool|plant|lamp/.test(i.shape) ? `<ellipse class="body" rx="${w / 2}" ry="${d / 2}"/>` : `<rect class="body" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" rx="${i.shape === 'rug' ? .02 : .03}"/>`;
