@@ -54,7 +54,8 @@ c('out',790,29,900,306,-1,3.2); c('out',813,306,900,382,-1,3.2); c('out',753,382
 c('out',480,408,559,483,-1,3.2); c('out',446,378,535,408,-1,3.2); c('out',300,371,446,520,-1,3.2)
 c('master',328,133,446,291,0,2.7); c('bed4',450,106,555,242,0,2.7); c('bed3',559,106,664,242,0,2.7)
 c('corridor',450,246,668,291,0,HC); c('living',668,123,786,378,0,H); c('living',786,310,809,378,0,HC)
-c('balcony',668,31,786,94,0,H); c('balcony',686.5,94,786,119,0,H); c('balcony',686.5,119,786,123,0,2.42)   # solid pipe box in the inner corner, by bedroom 3; c('balcony',668,29,786,31,1.05,H)
+c('balcony',668,31,786,94,0,H); c('balcony',686.5,94,786,119,0,H); c('balcony',686.5,119,786,123,0,2.42); c('balcony',668,29,786,31,0,H)
+# solid pipe box in the inner corner by bedroom 3 (the balcony steps round it); the front is open to the floor for the glass railing
 c('mbath',328,295,440,345,0,HC); c('mbath',368,345,440,367,0,HC); c('study',450,295,515,374,0,HC); c('bath2',519,295,583,366,0,HC); c('bath2',537,366,583,404,0,HC); c('hs',596,295,655,378,0,2.6)
 c('kitchen',594,382,749,441,0,HC); c('kitchen',625,441,749,472,0,HC); c('wc',563,445,621,479,0,HC)
 c('corridor',446,248.5,450,288.5,0,DH); c('corridor',512,242,553,246,0,DH); c('corridor',561,242,601,246,0,DH); c('master',398,291,438,295,0,DH)
