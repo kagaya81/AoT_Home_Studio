@@ -220,7 +220,8 @@ async function main(uid) {
   // ---------- start
   ui.msg.textContent = 'Polishing surfaces'; await tick();
   const [, at] = parse(); go(at in SPOTS ? at : U.start, false); size(); place(); addEventListener('hashchange', () => { const [u, r] = parse(); if (u !== uid) location.reload(); else if (r) go(r); });
-  const vs = $('#variant'), canPes = meta.parts.some(p => p.m === 'railg'); for (const o of vs.options) if (o.value.includes('p')) o.hidden = o.disabled = !canPes; vs.value = VAR;   // PES needs unit files exported with the railing as its own material vs.onchange = () => { const q = new URLSearchParams(location.search); if (vs.value) q.set('v', vs.value); else q.delete('v'); location.search = q.toString(); };
+  // the PES options need unit files exported with the railing as its own material
+  const vs = $('#variant'), canPes = meta.parts.some(p => p.m === 'railg'); for (const o of vs.options) if (o.value.includes('p')) o.hidden = o.disabled = !canPes; vs.value = VAR; vs.onchange = () => { const q = new URLSearchParams(location.search); if (vs.value) q.set('v', vs.value); else q.delete('v'); location.search = q.toString(); };
   $('#units').onclick = () => { try { history.pushState(null, '', location.pathname + location.search); } catch { } location.reload(); };
   addEventListener('popstate', () => { if (!parse()[0]) location.reload(); });
   const look = (px, pz, x, z, y) => { const c = nearest(px, pz, .5); if (c < 0) return; const p = centre(c); S.x = p.x; S.z = p.z; S.yaw = aim(p.x, p.z, x, z); S.pitch = -Math.atan2(EYE - y, Math.hypot(x - p.x, z - p.z)); S.path = null; setMode('walk'); };
