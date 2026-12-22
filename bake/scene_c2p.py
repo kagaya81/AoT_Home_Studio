@@ -249,7 +249,7 @@ with room('hs'), off(4,6), loose():
 with room('balcony'):
     for x in(714,803): B('winf',x-1,107.6,x+1,112.4,0,2.42,.003)
     B('winf',713,107.6,803.5,112.4,2.34,2.42,.003); B('blackm',713,107.8,803.5,112.2,0,.012,.002,col=False); slider(715,802,107.6,112.4,3)
-    B('glass',697,30.8,806,31.2,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('blackm',697,30.2,806,31.8,1.0,1.045,.004); B('white',697,28.5,806,33,0,.09,.003)
+    B('railg',697,30.8,806,31.2,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('railk',697,30.2,806,31.8,1.0,1.045,.004); B('white',697,28.5,806,33,0,.09,.003)
     side_rail(697,31.2,61,1)   # west side open as far as the bedroom 3 wall; east side is solid wall
     curtain(X(715),Y(115.5),X(802),Y(115.5),.1,2.72,'sheer',seed=9) if 0 else None
     loose_begin()

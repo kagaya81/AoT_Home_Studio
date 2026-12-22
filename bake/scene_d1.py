@@ -54,7 +54,7 @@ with room('balcony'):
     B('winf',697.5,141.6,802,146.6,2.34,2.42,.003); slider(699.3,800.2,141.6,146.6,3)
     B('blackm',697.5,141.8,802,146.4,0,.012,.002,col=False)
     # railing
-    B('glass',680,55.4,802,55.7,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('blackm',680,54.7,802,56.3,1.0,1.045,.004); B('white',680,53.5,802,58,0,.09,.003)
+    B('railg',680,55.4,802,55.7,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('railk',680,54.7,802,56.3,1.0,1.045,.004); B('white',680,53.5,802,58,0,.09,.003)
     side_rail(680,55.7,102,1)   # west side open down to the wall above the pipe box; east side is solid wall
     curtain(X(682),Y(60.5),X(801),Y(60.5),.1,2.72,'sheer',seed=9)
 with off(14,-3): balcony_set(); balcony_shelves()

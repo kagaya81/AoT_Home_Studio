@@ -97,7 +97,7 @@ with off(-40,80): wc_window()
 with room('balcony'):
     for x in(687.3,785.2): B('winf',x-1,118.6,x+1,123.6,0,2.42,.003)
     B('winf',686.5,118.6,786,123.6,2.34,2.42,.003); B('blackm',686.5,118.8,786,123.4,0,.012,.002,col=False); slider(688.3,784.2,118.6,123.6,3)
-    B('glass',668,29.4,786,29.7,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('blackm',668,28.7,786,30.3,1.0,1.045,.004); B('white',668,27.5,786,32,0,.09,.003)
+    B('railg',668,29.4,786,29.7,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('railk',668,28.7,786,30.3,1.0,1.045,.004); B('white',668,27.5,786,32,0,.09,.003)
     side_rail(668,29.7,94,1)   # west side open down to the pipe box; east side is solid wall
     loose_begin()
     def lounge(x,y,rz,m='boucle'):

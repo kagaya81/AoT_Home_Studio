@@ -5,6 +5,9 @@ import { UNITS } from './units.js';
 import { initStudio } from './studio.js';
 
 const $ = s => document.querySelector(s), LMMAX = 8, Q = new URLSearchParams(location.search);
+// layout variant: m = mirror (left and right reversed), p = PES (ground floor: the balcony becomes a private enclosed space with no railing)
+const VAR = ['m', 'p', 'pm'].includes(Q.get('v')) ? Q.get('v') : '', MIR = VAR.includes('m'), PES = VAR.includes('p');
+const VNAME = [MIR && 'mirror', PES && 'PES'].filter(Boolean).join(', ');
 const ui = { bar: $('#bar i'), msg: $('#msg') };
 const fail = e => { console.error(e); $('#load').hidden = false; ui.msg.textContent = 'This browser could not start the 3D view. Try a recent Chrome, Edge or Safari.'; $('#err').textContent = String(e && e.message || e); };
 
@@ -20,7 +23,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 
 async function main(uid) {
   const U = UNITS[uid], T1 = performance.now(); total = Object.entries(SIZES).reduce((a, [k, v]) => a + (k.startsWith(uid + '/') || k === 'outdoor.webp' || TEX[uid].includes(k) ? v : 0), 0);
-  $('#load h1').textContent = U.name; $('#load p').textContent = `${U.beds}, ${U.area}, built to the floor plan and lit by ray tracing.`; $('#unit').textContent = U.name; $('#size').textContent = `, ${U.area.split(' /')[0]}`; document.title = `${U.name} walkthrough`; $('#load').hidden = false;
+  $('#load h1').textContent = U.name; $('#load p').textContent = `${U.beds}, ${U.area}, built to the floor plan and lit by ray tracing.`; $('#unit').textContent = U.name + (VNAME ? `, ${VNAME}` : ''); $('#size').textContent = `, ${U.area.split(' /')[0]}`; document.title = `${U.name} walkthrough`; $('#load').hidden = false;
   // ---------- renderer: WebGPU, with automatic WebGL 2 fallback
   const renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'high-performance', forceWebGL: Q.has('webgl') });
   await renderer.init();
@@ -31,6 +34,7 @@ async function main(uid) {
   const aniso = Math.min(8, renderer.getMaxAnisotropy());
 
   const meta = JSON.parse(await (await grab(uid + '/unit.json', 'application/json')).text());
+  const Wm = meta.nav.w * meta.nav.cs, mx = x => MIR ? Wm - x : x; if (MIR) mirrorMeta(meta, Wm);
   const bitmap = async (u) => createImageBitmap(await grab(u, 'image/webp'), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const texs = {}, names = [...new Set(Object.values(meta.mats).map(m => m.tex).filter(Boolean))];
   const mk = (img, srgb) => { const t = new THREE.Texture(img); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.needsUpdate = true; return t; };
@@ -43,13 +47,13 @@ async function main(uid) {
   const cam = new THREE.PerspectiveCamera(66, 1, .03, 140);
 
   // ---------- geometry (source is z-up metres; three is y-up)
-  const parts = meta.parts.map(p => {
+  const parts = meta.parts.filter(p => !(PES && (p.m === 'railg' || p.m === 'railk'))).map(p => {   // a PES has no balcony railing, only the low kerb
     const s = meta.span / 65535, [lx, ly, lz] = meta.lo; let o = p.o;
     const P = new Uint16Array(bin, o, p.v * 4); o += p.v * 8; const N = new Int8Array(bin, o, p.v * 4); o += p.v * 4; const U = new Float32Array(bin, o, p.v * 2); o += p.v * 8; const L = new Uint16Array(bin, o, p.v * 2); o += p.v * 4;
     const I = p.w === 2 ? new Uint16Array(bin, o, p.i) : new Uint32Array(bin, o, p.i);
     const a = new Float32Array(p.v * 3), n = new Float32Array(p.v * 3), l = new Float32Array(p.v * 2);
-    for (let i = 0; i < p.v; i++) { a[i * 3] = P[i * 4] * s + lx; a[i * 3 + 1] = P[i * 4 + 2] * s + lz; a[i * 3 + 2] = -(P[i * 4 + 1] * s + ly); n[i * 3] = N[i * 4] / 127; n[i * 3 + 1] = N[i * 4 + 2] / 127; n[i * 3 + 2] = -N[i * 4 + 1] / 127; l[i * 2] = L[i * 2] / 65535; l[i * 2 + 1] = L[i * 2 + 1] / 65535; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U.slice(), 2)); g.setAttribute('uv1', new THREE.BufferAttribute(l, 2)); g.setIndex(new THREE.BufferAttribute(I.slice(), 1)); g.computeBoundingSphere(); g.computeBoundingBox();
+    for (let i = 0; i < p.v; i++) { a[i * 3] = mx(P[i * 4] * s + lx); a[i * 3 + 1] = P[i * 4 + 2] * s + lz; a[i * 3 + 2] = -(P[i * 4 + 1] * s + ly); n[i * 3] = (MIR ? -N[i * 4] : N[i * 4]) / 127; n[i * 3 + 1] = N[i * 4 + 2] / 127; n[i * 3 + 2] = -N[i * 4 + 1] / 127; l[i * 2] = L[i * 2] / 65535; l[i * 2 + 1] = L[i * 2 + 1] / 65535; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U.slice(), 2)); g.setAttribute('uv1', new THREE.BufferAttribute(l, 2)); const ix = I.slice(); if (MIR) for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
     return { ...p, g, def: meta.mats[p.m] };
   });
   const rooms = {}; for (const [k, r] of Object.entries(meta.rooms)) rooms[k] = { id: k, min: new THREE.Vector3(r.lo[0], 0, -r.hi[1]), max: new THREE.Vector3(r.hi[0], r.hi[2], -r.lo[1]), probe: new THREE.Vector3(r.p[0], r.p[2], -r.p[1]) };
@@ -89,7 +93,7 @@ async function main(uid) {
 
   // ---------- garden backdrop
   const sky = new THREE.Mesh(new THREE.SphereGeometry(80, 48, 32), new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false }));
-  { const d = normalize(positionLocal), u = atan(d.x, d.z.negate()).div(2 * Math.PI).add(.5), v = acos(clamp(d.y, -1, 1)).div(Math.PI); sky.material.colorNode = texture(out, vec3(u, v, 0).xy).rgb.mul(1.55); } sky.position.set(U.centre[0], 1.5, U.centre[2] - 2.2); sky.renderOrder = -1; scene.add(sky);
+  { const d = normalize(positionLocal), u = atan(d.x, d.z.negate()).div(2 * Math.PI).add(.5), v = acos(clamp(d.y, -1, 1)).div(Math.PI); sky.material.colorNode = texture(out, vec3(u, v, 0).xy).rgb.mul(1.55); } sky.position.set(mx(U.centre[0]), 1.5, U.centre[2] - 2.2); sky.renderOrder = -1; scene.add(sky);
 
   const mirrors = []; const meshes = [];
   for (const p of parts) { const m = new THREE.Mesh(p.g, cheapMat(p)); m.matrixAutoUpdate = false; m.userData = p; if (p.def.sheer) m.renderOrder = 2; if (p.def.glass && !p.m.startsWith('p_')) m.renderOrder = 3; scene.add(m); meshes.push(m); if (p.def.mirror) mirrors.push(m); }
@@ -127,8 +131,9 @@ async function main(uid) {
 
   // ---------- state
   const EYE = 1.5, S = { x: 0, z: 0, yaw: 0, pitch: 0, path: null, mode: 'walk', dirty: 3, tyaw: null, tp: null };
-  const PPM = U.s || 42, PX = (x, y) => [(x - 320) / PPM, -(U.oy - y) / PPM];
-  const SPOTS = U.spots;
+  const PPM = U.s || 42, PX = (x, y) => [mx((x - 320) / PPM), -(U.oy - y) / PPM], CP = 640 + PPM * Wm, px = x => MIR ? CP - x : x;   // px: plan pixel column in the shown orientation
+  const pesName = n => PES ? n.replace(/Balcony/g, 'PES') : n;
+  const SPOTS = Object.fromEntries(Object.entries(U.spots).map(([k, v]) => [k, [pesName(v[0]), ...v.slice(1)]]));
   const aim = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
   function go(id, fade = true) { const s = SPOTS[id]; if (!s) return; const f = () => { const [x, z] = PX(s[1], s[2]), c = nearest(x, z, 1), p = c >= 0 ? centre(c) : new V3(x, 0, z), [tx, tz] = PX(s[3], s[4]); S.x = p.x; S.z = p.z; S.yaw = aim(p.x, p.z, tx, tz); S.pitch = s[5]; S.path = null; S.tyaw = null; setMode('walk'); S.dirty = 3; }; if (!fade) return f(); $('#fade').classList.add('on'); setTimeout(() => { f(); setTimeout(() => $('#fade').classList.remove('on'), 60); }, 190); }
 
@@ -164,13 +169,13 @@ async function main(uid) {
 
   // ---------- plan
   const pl = $('#plan svg'), NS = 'http://www.w3.org/2000/svg';
-  const RP = U.plan, LBL = U.labels; pl.setAttribute('viewBox', U.view);
-  pl.innerHTML = Object.entries(RP).map(([i, d]) => `<path data-r="${i}" d="${d}"/>`).join('') + Object.values(LBL).map(l => `<text x="${l[1]}" y="${l[2]}">${l[0]}</text>`).join('') + '<g id="me"><path d="M0 0L-26 -46A53 53 0 0 1 26 -46Z"/><circle r="8"/></g>'; const me = $('#me');
+  const RP = U.plan, LBL = U.labels, vb = U.view.split(/\s+/).map(Number); pl.setAttribute('viewBox', MIR ? [CP - vb[0] - vb[2], vb[1], vb[2], vb[3]].join(' ') : U.view);
+  pl.innerHTML = `<g${MIR ? ` transform="matrix(-1 0 0 1 ${CP} 0)"` : ''}>` + Object.entries(RP).map(([i, d]) => `<path data-r="${i}" d="${d}"/>`).join('') + '</g>' + Object.values(LBL).map(l => `<text x="${px(l[1])}" y="${l[2]}">${pesName(l[0])}</text>`).join('') + '<g id="me"><path d="M0 0L-26 -46A53 53 0 0 1 26 -46Z"/><circle r="8"/></g>'; const me = $('#me');
   pl.addEventListener('click', e => { const r = e.target.dataset?.r; if (r) go(r); });
   const nav_ = $('#rooms'); nav_.innerHTML = Object.keys(SPOTS).map(i => `<button data-go="${i}">${SPOTS[i][0]}</button>`).join(''); nav_.addEventListener('click', e => { const i = e.target.dataset.go; if (i) { go(i); el.focus({ preventScroll: true }); } });
   $('#planb').onclick = () => { const h = document.body.classList.toggle('noplan'); $('#planb').setAttribute('aria-pressed', !h); }; if (innerWidth < 620) { document.body.classList.add('noplan'); $('#planb').setAttribute('aria-pressed', false); }
-  const inR = (x, z) => { for (const [k, q] of Object.entries(U.zones || {})) { const [a, b] = PX(q[0], q[1]), [c, d] = PX(q[2], q[3]); if (x >= a && x <= c && z >= b && z <= d) return k; } for (const i of ['balcony', 'wc', 'hs', 'kitchen', 'dry', 'mbath', 'bath2', 'jbath', 'bed2', 'bed3', 'bed4', 'bed5', 'jmaster', 'study', 'corridor', 'master', 'living']) { const r = rooms[i]; if (r && x >= r.min.x - .06 && x <= r.max.x + .06 && z >= r.min.z - .06 && z <= r.max.z + .06) return i; } return cur; }; let cur = 'living';
-  const RN = { ...Object.fromEntries(Object.entries(SPOTS).map(([k, v]) => [k, v[0]])), living: 'Living room', hs: 'Store', study: U.zones ? 'Flexi space' : 'Study' };
+  const inR = (x, z) => { for (const [k, q] of Object.entries(U.zones || {})) { const [a, b] = PX(q[0], q[1]), [c, d] = PX(q[2], q[3]); if (x >= Math.min(a, c) && x <= Math.max(a, c) && z >= b && z <= d) return k; } for (const i of ['balcony', 'wc', 'hs', 'kitchen', 'dry', 'mbath', 'bath2', 'jbath', 'bed2', 'bed3', 'bed4', 'bed5', 'jmaster', 'study', 'corridor', 'master', 'living']) { const r = rooms[i]; if (r && x >= r.min.x - .06 && x <= r.max.x + .06 && z >= r.min.z - .06 && z <= r.max.z + .06) return i; } return cur; }; let cur = 'living';
+  const RN = { ...Object.fromEntries(Object.entries(SPOTS).map(([k, v]) => [k, v[0]])), balcony: PES ? 'PES' : 'Balcony', living: 'Living room', hs: 'Store', study: U.zones ? 'Flexi space' : 'Study' };
 
   // ---------- size + adaptive resolution
   let dpr = Math.min(devicePixelRatio || 1, 2), maxD = dpr; if (Q.has('dpr')) dpr = maxD = +Q.get('dpr');
@@ -192,7 +197,7 @@ async function main(uid) {
     else if (S.path) { let d = 2.1 * dt; while (d > 0 && S.path) { const p = S.path[0], L = Math.hypot(p.x - S.x, p.z - S.z); if (L > .25 && S.path.length > 0) { const w = aim(S.x, S.z, p.x, p.z); let e = ((w - S.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; if (S.path.length > 1 || S.turn) S.yaw += e * Math.min(1, dt * 3.2); S.turn = S.path.length > 1; } if (L <= d) { S.x = p.x; S.z = p.z; d -= L; S.path.shift(); if (!S.path.length) { S.path = null; S.turn = false; } } else { S.x += (p.x - S.x) / L * d; S.z += (p.z - S.z) / L * d; d = 0; } } S.dirty = 3; }
   }
   function place() {
-    if (S.mode === 'doll') { const c = new V3(...U.centre), w = innerWidth < innerHeight ? 2.2 : 1; cam.position.set(c.x + Math.sin(doll.th) * Math.sin(doll.ph) * doll.r * w, c.y + Math.cos(doll.ph) * doll.r * w, c.z + Math.cos(doll.th) * Math.sin(doll.ph) * doll.r * w); cam.up.set(0, 1, 0); cam.lookAt(c); }
+    if (S.mode === 'doll') { const c = new V3(mx(U.centre[0]), U.centre[1], U.centre[2]), w = innerWidth < innerHeight ? 2.2 : 1; cam.position.set(c.x + (MIR ? -1 : 1) * Math.sin(doll.th) * Math.sin(doll.ph) * doll.r * w, c.y + Math.cos(doll.ph) * doll.r * w, c.z + Math.cos(doll.th) * Math.sin(doll.ph) * doll.r * w); cam.up.set(0, 1, 0); cam.lookAt(c); }
     else { cam.position.set(S.x, EYE, S.z); cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); const n = inR(S.x, S.z); if (n !== cur || !place.did) { cur = n; place.did = true; $('#room').textContent = RN[n]; for (const p of pl.querySelectorAll('path[data-r]')) p.classList.toggle('on', p.dataset.r === n); for (const b of nav_.children) { const on = b.dataset.go === n; b.setAttribute('aria-current', on); if (on) b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); } } }
     cam.updateMatrixWorld(); me.setAttribute('transform', `translate(${S.x * PPM + 320} ${U.oy + S.z * PPM}) rotate(${-S.yaw * 180 / Math.PI})`);
   }
@@ -203,14 +208,25 @@ async function main(uid) {
   // ---------- start
   ui.msg.textContent = 'Polishing surfaces'; await tick();
   const [, at] = parse(); go(at in SPOTS ? at : U.start, false); size(); place(); addEventListener('hashchange', () => { const [u, r] = parse(); if (u !== uid) location.reload(); else if (r) go(r); });
+  const vs = $('#variant'), canPes = meta.parts.some(p => p.m === 'railg'); for (const o of vs.options) if (o.value.includes('p')) o.hidden = o.disabled = !canPes; vs.value = VAR;   // PES needs unit files exported with the railing as its own material vs.onchange = () => { const q = new URLSearchParams(location.search); if (vs.value) q.set('v', vs.value); else q.delete('v'); location.search = q.toString(); };
   $('#units').onclick = () => { try { history.pushState(null, '', location.pathname + location.search); } catch { } location.reload(); };
   addEventListener('popstate', () => { if (!parse()[0]) location.reload(); });
   const look = (px, pz, x, z, y) => { const c = nearest(px, pz, .5); if (c < 0) return; const p = centre(c); S.x = p.x; S.z = p.z; S.yaw = aim(p.x, p.z, x, z); S.pitch = -Math.atan2(EYE - y, Math.hypot(x - p.x, z - p.z)); S.path = null; setMode('walk'); };
-  const studio = meta.studio ? initStudio({ uid, U, meta, scene, probeT, RN, el, S, cam, nav, open, PX, size, look, paint, paintBase: PAINT, floor: floorTone, room: () => cur, dirty: () => { S.dirty = 3; } }) : null; $('#design').hidden = !studio;
+  const studio = meta.studio ? initStudio({ uid, variant: VAR, U, meta, scene, probeT, RN, el, S, cam, nav, open, PX, size, look, paint, paintBase: PAINT, floor: floorTone, room: () => cur, dirty: () => { S.dirty = 3; } }) : null; $('#design').hidden = !studio;
   if ((Q.has('design') || wantDesign) && studio) studio.setDesign(true);
   window.__t = { studio, RT: THREE.RenderTarget, S, go, frame, doll, setMode, cam, renderer, mirrors, pickMirrors, size, post, scene, meshes, route, nearest, cell, ok };
   if (Q.has('still')) { frame(); } else { frame(); renderer.setAnimationLoop(loop); }
   ui.bar.style.width = '100%'; $('#load').classList.add('done'); setTimeout(() => { $('#load').hidden = true; }, 700); document.body.classList.add('ready'); window.__ready = performance.now() - T1;
+}
+
+// ---------- mirror: reverse left and right (x) in everything the unit file describes, about the middle of its walk grid
+function mirrorMeta(meta, W) {
+  const f = x => +(W - x).toFixed(3), rect = q => [f(q[2]), q[1], f(q[0]), q[3], ...q.slice(4)];
+  for (const r of Object.values(meta.rooms)) { const a = r.lo[0]; r.lo[0] = f(r.hi[0]); r.hi[0] = f(a); r.p[0] = f(r.p[0]); }
+  const g = meta.nav, flip = s => { const b = atob(s), n = g.w * g.h, o = new Uint8Array(Math.ceil(n / 8)); for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) { const k = j * g.w + i; if (b.charCodeAt(k >> 3) >> (7 - (k & 7)) & 1) { const m = j * g.w + g.w - 1 - i; o[m >> 3] |= 128 >> (m & 7); } } let t = ''; for (const c of o) t += String.fromCharCode(c); return btoa(t); };
+  g.b = flip(g.b); g.wall = flip(g.wall);
+  const st = meta.studio; if (!st) return;
+  st.fix = flip(st.fix); for (const k of Object.keys(st.areas)) st.areas[k] = st.areas[k].map(rect); st.doors = st.doors.map(rect); st.wards = st.wards.map(q => { const o = rect(q); o[4] = -q[4]; return o; });
 }
 
 // ---------- start: pick a unit, or open the one named in the address (#d3f, #d3f-kitchen)
