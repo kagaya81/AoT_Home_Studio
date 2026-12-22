@@ -8,7 +8,7 @@ c=lambda r,*a:C.append((r,)+a)
 c('out',250,0,900,55,-1,3.2); c('out',250,0,676,102,-1,3.2); c('out',250,0,449,125,-1,3.2); c('out',250,368,449,600,-1,3.2); c('out',566,368,614,457,-1,3.2); c('out',449,415,566,600,-1,3.2); c('out',250,0,320,600,-1,3.2)
 c('master',328,129,449,288,0,2.7); c('corridor',453,244,676,288,0,HC); c('bed2',453,106,558,240,0,2.7); c('bed3',562,106,671,240,0,2.7); c('bed4',453,292,562,411,0,2.7)
 c('mbath',328,292,440,342,0,HC); c('mbath',368,342,440,364,0,HC); c('bath2',567,292,631,364,0,HC); c('bath2',631,328,667,364,0,HC); c('wc',618,379,676,413,0,HC)
-c('living',676,146,802,288,0,H); c('living',680,288,802,387,0,H); c('living',802,322,841,387,0,HC); c('balcony',680,53,802,114,0,H); c('balcony',697.5,114,802,142,0,H)   # solid pipe box in the inner corner, by the living room
+c('living',676,146,802,288,0,H); c('living',680,288,802,387,0,H); c('living',802,322,841,387,0,HC); c('balcony',680,53,802,114,0,H); c('out',676,53,680,102,-1,3.2); c('balcony',697.5,114,802,142,0,H)   # solid pipe box in the inner corner, by the living room
 c('kitchen',680,391,773,482,0,HC); c('kitchen',618,417,680,482,0,HC); c('hs',778,404,836,483,0,2.6)
 # openings
 c('corridor',449,246,453,286,0,DH); c('corridor',513,240,554,244,0,DH); c('corridor',566,240,606,244,0,DH); c('corridor',513,288,554,292,0,DH); c('corridor',398,288,438,292,0,DH); c('corridor',595,288,629,292,0,DH)
@@ -55,6 +55,7 @@ with room('balcony'):
     B('blackm',697.5,141.8,802,146.4,0,.012,.002,col=False)
     # railing
     B('glass',680,55.4,802,55.7,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('blackm',680,54.7,802,56.3,1.0,1.045,.004); B('white',680,53.5,802,58,0,.09,.003)
+    side_rail(680,55.7,102,1)   # west side open down to the wall above the pipe box; east side is solid wall
     curtain(X(682),Y(60.5),X(801),Y(60.5),.1,2.72,'sheer',seed=9)
 with off(14,-3): balcony_set(); balcony_shelves()
 with room('balcony'):

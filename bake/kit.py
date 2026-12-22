@@ -123,6 +123,14 @@ def window(r,x0,x1,y,z0,z1,mull,tr=.85,s=1,fm='winf',fin=None):
         for z in [z0,z1]+([tr] if tr else []): B(fm,x0,y-1.,x1,y+1.,z-.028,z+.028,.003)
         B('glass',x0,y-.1,x1,y+.1,z0,z1,0,skip='-x+x-z+z'+('+y' if s>0 else '-y'),col=False)
 @fixed
+def side_rail(x,y0,y1,s):
+    """Balcony side railing, the same as the front one (white base, clear glass, black top rail): along the balcony's
+    side edge x (plan px) from y0 to y1; s=+1 when the balcony lies to +x of the edge, -1 when to -x"""
+    xs=lambda a,b:(min(x+s*a,x+s*b),max(x+s*a,x+s*b))
+    a,b=xs(-.5,4); B('white',a,y0,b,y1,0,.09,.003)
+    a,b=xs(1.6,1.9); B('glass',a,y0,b,y1,.08,1.0,0,skip='-y+y-z+z',col=True)
+    a,b=xs(.9,2.6); B('blackm',a,y0,b,y1,1.0,1.045,.004)
+@fixed
 def slider(x0,x1,y0,y1,n):
     """Balcony sliding door between the inner faces of the outer posts (x0..x1) in a frame y0..y1 deep (plan px).
     n=3: one fixed panel and two sliding panels on three tracks, the last parked over the middle one, so the
