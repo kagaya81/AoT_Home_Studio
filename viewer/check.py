@@ -136,6 +136,7 @@ async def main(units,only):
     class H(http.server.SimpleHTTPRequestHandler):
         def log_message(s,*a): pass
     class Srv(http.server.ThreadingHTTPServer):
+        request_queue_size=128   # the default of 5 refuses connections on Windows when several pages load at once
         def handle_error(s,*a): pass   # a page closed mid-download
     srv=Srv(('127.0.0.1',0),functools.partial(H,directory=PUB)); threading.Thread(target=srv.serve_forever,daemon=True).start()
     fails=0; gate=asyncio.Semaphore(3)
