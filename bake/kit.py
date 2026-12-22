@@ -108,12 +108,17 @@ def door(r,x0,y0,x1,y1,h=DH,w=2.3,o=.6,m=('frame','frameH')):
 @fixed
 def window(r,x0,x1,y,z0,z1,mull,tr=.85,s=1,fm='winf',fin=None):
     """fin='L' or 'R': a full-height sun fin outside, on the mullion a third of the way in from that end
-    (a window with fewer than two mullions gets them at thirds)"""
+    (a window with fewer than two mullions gets them at thirds), inside an RC ledge frame as deep as the fin"""
     if fin and len(mull)<2: mull=[x0+(x1-x0)/3,x0+(x1-x0)*2/3]
     with room(r):
         if fin:
             xf=mull[0] if fin=='L' else mull[-1]; t,d=.075*S/2,.64*S; ya,yb=(y-1.2-d,y-1.2) if s>0 else (y+1.2,y+1.2+d)
-            B('white',xf-t,ya,xf+t,yb,-.15,3.0,.004,col=False)
+            # RC ledge frame: ledge slab at floor level, the floor above's ledge over it, a cheek wall at each end of
+            # the bay (half a party wall thick, so neighbouring bays meet), and the fin between the slabs
+            c=.05*S
+            B('white',x0,ya,x1,yb,-.16,-.02,.004,col=False); B('white',x0,ya,x1,yb,2.84,3.0,.004,col=False)
+            for a_,b_ in((x0-c,x0),(x1,x1+c)): B('white',a_,ya,b_,yb,-.16,3.0,.004,col=False)
+            B('white',xf-t,ya,xf+t,yb,-.02,2.84,.004,col=False)
         for x in [x0]+mull+[x1]: w=2.0 if x in mull else 1.4; B(fm,x-w/2,y-1.2,x+w/2,y+1.2,z0,z1,.003)
         for z in [z0,z1]+([tr] if tr else []): B(fm,x0,y-1.,x1,y+1.,z-.028,z+.028,.003)
         B('glass',x0,y-.1,x1,y+.1,z0,z1,0,skip='-x+x-z+z'+('+y' if s>0 else '-y'),col=False)
