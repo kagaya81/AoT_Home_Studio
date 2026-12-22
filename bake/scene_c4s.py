@@ -21,15 +21,16 @@ c=lambda r,*a:C.append((r,)+a)
 c('out',250,-20,920,37,-1,3.2); c('out',513,-20,738,92,-1,3.2); c('out',736,-20,920,119,-1,3.2); c('out',573,408,650,540,-1,3.2); c('out',598,361,920,540,-1,3.2)
 HN=2.6   # dining nook and foyer, under the walnut ceiling
 c('living',391,137,509,292,0,H); c('living',391,292,530,369,0,HN); c('living',356,306,391,369,0,HN)
-c('corridor',509,235,738,281,0,HC); c('corridor',691,281,732,291,.06,2.2)
-c('bed3',514,96,619,231,0,2.7); c('bed2',628,96,734,231,0,2.7)
+c('corridor',509,235,734,281,0,HC)
+if not BARE: c('corridor',691,281,732,291,.06,2.2)   # the showflat's display niche; the sales plan has a plain wall
+c('bed3',514,96,619,231,0,2.7); c('bed2',628,96,734,231,0,2.7); c('bed2',623.5,151,628,231,0,2.7); c('master',738,151,742,281,0,2.7)   # past the columns the partitions are 100 mm
 if not BARE: c('bed3',619,154,624,231,0,2.7); c('bed2',624,154,628,231,0,2.7)   # showflat joins bedrooms 2 and 3; the developer's plan has a wall
 c('master',742,123,856,281,0,2.7)
 c('mbath',742,285,854,335,0,HC); c('mbath',742,335,814,357,0,HC); c('bath2',580,285,644,357,0,HC); c('bath2',544,321,580,357,0,HC)
-c('study',650,285,690,357,0,HC); c('study',690,295,734,357,0,HC)
+c('study',650,285,690,357,0,HC); c('study',690,285 if BARE else 295,734,357,0,HC)
 c('kitchen',421,375,531,469,0,HC); c('kitchen',531,407,569,469,0,HC); c('wc',536,369,594,403,0,HC); c('hs',349,386,410,485,0,HC)
 c('balcony',391,44,509,107,0,H); c('balcony',391,107,484,133,0,H)
-c('corridor',738,235,742,281,0,DH); c('corridor',575,231,618,235,0,DH); c('corridor',630,231,672,235,0,DH); c('corridor',582,281,616,285,0,DH); c('corridor',652,281,688,285,0,DH); c('master',746,281,786,285,0,DH)
+c('corridor',734,235,738,281,0,DH); c('corridor',575,231,618,235,0,DH); c('corridor',630,231,672,235,0,DH); c('corridor',582,281,616,285,0,DH); c('corridor',652,281,688,285,0,DH); c('master',746,281,786,285,0,DH)
 c('kitchen',421,369,459,375,0,DH); c('kitchen',466,369,507,375,.93,2.3); c('kitchen',410,393,421,422,0,DH); c('kitchen',537,403,568,407,0,DH)
 c('balcony',393,133,482,137,0,2.42); c('balcony',391,37,509,44,0,2.6); c('out',509,37,513,92,-1,3.2)
 c('bed3',514,92,619,96,.06,2.5); c('bed2',628,92,734,96,.06,2.5); c('master',742,119,856,123,.06,2.5)
@@ -49,9 +50,13 @@ def smat(r,ax,s,p):
     if r in('master','study'): return 'fab'
     if r=='corridor' and 2.15<p[2]<2.3 or r=='corridor' and y>282: return 'cab'
     return 'limew'
+# the thin partitions between the bedrooms, and the study's front wall, marked yellow on a marked-up sales plan
+HACKW[:]=[('a',('living','bed3')),('b',('bed3','corridor')),('c',('bed3','bed2')),('d',('bed2','corridor')),('e',('bed2','master')),('f',('study','corridor'))]
+hack('a','bed3',509,137,514,231,2.7); hack('b','corridor',514,231,619,235,HC); hack('c','bed3',619,151,623.5,231,2.7); hack('d','corridor',623.5,231,734,235,HC); hack('e','bed2',734,151,738,231,2.7); hack('f','corridor',650,281,734,285,HC)
+hack('ab','corridor',509,231,514,235,HC); hack('bcd','corridor',619,231,623.5,235,HC); hack('de','corridor',734,231,738,235,HC); hack('de','corridor',734,235,738,281,HC)   # corners go once every wall that meets there has gone
 shell(C,smat,{('living','rug_c4l'):lambda x,y:np.stack([(x-391)/139,(y-137)/300],-1),('master','rug_c4m'):lambda x,y:np.stack([(x-742)/114,(y-123)/158],-1),('study','rug_bed4'):lambda x,y:np.stack([(x-650)/84,(y-285)/84],-1)})
 # ---------------- doors
-door('corridor',738,235.5,742,280.5); door('corridor',575,231,618,235); door('corridor',630,231,672,235); door('corridor',582,281,616,285); door('corridor',652,281,688,285); door('corridor',746,281,786,285)
+door('corridor',734,235.5,738,280.5); door('corridor',575,231,618,235); door('corridor',630,231,672,235); door('corridor',582,281,616,285); door('corridor',652,281,688,285); door('corridor',746,281,786,285)
 door('kitchen',421,369,459,375); door('kitchen',410,393,421,422,m=('white','white')); door('kitchen',537,403,568,407,w=1.5)
 with room('living'): # entrance
     main_door('living',356,369-(MDW/2+MDF)*S,1,'frame','lever',hi=False)   # against the south wall of the entrance passage

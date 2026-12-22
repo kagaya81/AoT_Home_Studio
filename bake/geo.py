@@ -2,9 +2,10 @@ import numpy as np
 from contextlib import contextmanager
 S=42.
 OFF=[0,0]; OY=[472]            # plan offset for reused modules, plan pixel that sits at y=0
-X=lambda p:(p+OFF[0]-320)/S     # plan pixels -> metres
+CUT=[0,0]                      # (plan x, shift): everything west of x sits this many pixels further east than drawn
+X=lambda p:(p+OFF[0]+(p+OFF[0]<CUT[0])*(len(XF)==1)*CUT[1]-320)/S     # plan pixels -> metres
 Y=lambda p:(OY[0]-p-OFF[1])/S
-px=lambda x:x*S+320
+px=lambda x:(lambda q:q-(q<CUT[0]+CUT[1])*CUT[1])(x*S+320)
 py=lambda y:OY[0]-y*S
 @contextmanager
 def off(dx,dy):

@@ -2,7 +2,7 @@
 # Layout from the developer's plan; the living room, bedroom wing and bathrooms use the D4P dimensioned plan (same stack), the rest the owners' studio model;
 # furnished by mixing pieces from the C4S and C2P showflat models and the D1 bathrooms.
 import geo
-geo.OY[0]=510
+geo.OY[0]=510; geo.CUT[:]=[612,9.24]   # living room 5.28 m wide (D4P's is 5.50): the living room, entrance, kitchen and shelter move east
 from rooms import *
 pillow.__defaults__=(12,True,.001,2.6)
 # ---- borrowed from scene_c4s.py and scene_c2p.py: copied, then placed with offsets ----
@@ -198,8 +198,9 @@ c('out',300,100,386,320,-1,3.2); c('out',625,374,736.6,494,-1,3.2); c('out',736.
 HN=2.6
 c('balcony',392,43,606,103,0,H); c('balcony',392,103,587,128,0,H); c('balcony',392,128,587,133,0,2.42); c('balcony',392,38,606,43,0,H)   # open to the floor: a glass railing, not a parapet
 c('living',392,133,623,294,0,H); c('living',392,294,504,326,0,H); c('living',333,326,504,390,0,HN); c('living',453,390,504,404,0,HN); c('living',533,294,570,298,0,DH)
-c('corridor',623,246,846,290,0,HC); c('corridor',689,242,730,246,0,DH); c('corridor',746.6,242,786.6,246,0,DH); c('corridor',846,252,854,288,0,DH); c('corridor',670,290,704,294,0,DH); c('corridor',746.6,290,787.6,296,0,DH)
-c('bed3',627,108,732,242,0,2.7); c('bed2',740.6,108,845.6,242,0,2.7); c('master',854,119,971.6,287,0,2.7); c('bed4',740.6,296,845.6,414,0,2.7)
+c('corridor',623,246,811.5,290,0,HC); c('master',815.5,246,849.8,290,0,HC)   # the master's own door stands in the corridor, 0.8 m before the room
+c('corridor',689,242,730,246,0,DH); c('corridor',746.6,242,786.6,246,0,DH); c('corridor',811.5,248,815.5,288,0,DH); c('corridor',670,290,704,294,0,DH); c('corridor',746.6,290,787.6,296,0,DH)
+c('bed3',627,108,732,242,0,2.7); c('bed2',740.6,108,845.6,242,0,2.7); c('master',854,119,971.6,287,0,2.7); c('bed3',732,162.5,736.4,242,0,2.7); c('master',849.8,162.5,854,287,0,2.7); c('bed4',740.6,296,845.6,414,0,2.7)
 c('bed3',627,104,732,108,.06,2.5); c('bed2',740.6,104,845.6,108,.06,2.5); c('master',854,115,971.6,119,.06,2.5); c('bed4',740.6,414,845.6,418,.06,2.5)
 c('master',861.6,287,901.6,291,0,DH); c('mbath',854,291,971.6,341,0,HC); c('mbath',854,341,931.6,363,0,HC); c('mbath',903.6,363,929.6,367,1.15,2.15)
 c('bath2',627,294,732,366,0,HC); c('bath2',697,366,725,370,1.15,2.15)
@@ -222,9 +223,13 @@ def smat(r,ax,s,p):
     if r=='master': return 'fab'
     if r=='bed4': return 'ribw'
     return 'wallc'
+# the thin partitions between the bedrooms, and bedroom 4's front wall: not black ("not to be hacked") on the developer's plan
+HACKW[:]=[('a',('living','bed3')),('b',('bed3','corridor')),('c',('bed3','bed2')),('d',('bed2','corridor')),('e',('bed2','master')),('f',('bed4','corridor'))]
+hack('a','bed3',623,133,627,242,2.7); hack('b','corridor',627,242,736.4,246,HC); hack('c','bed3',736.4,162.5,740.6,242,2.7); hack('d','corridor',740.6,242,845.6,246,HC); hack('e','bed2',845.6,162.5,849.8,242,2.7); hack('f','corridor',740.6,290,845.6,296,HC)
+hack('ab','corridor',623,242,627,246,HC); hack('bcd','corridor',736.4,242,740.6,246,HC); hack('de','corridor',845.6,242,849.8,246,HC); hack('df','corridor',811.5,246,815.5,290,HC)   # corners go once every wall that meets there has gone; the master's door hangs between d and f
 shell(C,smat,{('living','rug_c4l'):lambda x,y:np.stack([(x-412)/124,(y-140)/248],-1),('living','rug_c2p'):lambda x,y:np.stack([(x-392)/112,(y-262)/224],-1),('master','rug_c4m'):lambda x,y:np.stack([(x-854)/118,(y-119)/158],-1)})
 # ---------------- doors, entrance
-door('corridor',689,242,730,246); door('corridor',746.6,242,786.6,246); door('corridor',846,252,854,288); door('corridor',670,290,704,294); door('corridor',746.6,290,787.6,296); door('master',861.6,287,901.6,291)
+door('corridor',689,242,730,246); door('corridor',746.6,242,786.6,246); door('corridor',811.5,248,815.5,288); door('corridor',670,290,704,294); door('corridor',746.6,290,787.6,296); door('master',861.6,287,901.6,291)
 door('kitchen',512,458,538,462,m=('white','white')); door('kitchen',442,425,453,454,m=('white','white'))
 with room('living'):
     main_door('living',333,390-(MDW/2+MDF)*S,1,'dark','pull',hi=False)   # against the south wall of the entrance passage

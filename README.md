@@ -96,7 +96,7 @@ A unit offers a Walls tab in Design mode once its scene file lists its hackable 
 - `HACKW`: each wall's letter and the two rooms it parts.
 - `hack(letters, room, x0, y0, x1, y1, height)`: the solid box in plan pixels, the room its floor joins and the ceiling height there. A corner where walls meet lists all their letters and goes once they have all gone.
 
-Doors, wardrobes and air-cons on a wall are found and tied to it by `scene.py`. Export the unit, then add it to `HACK` in `viewer/check.py`. A design with a wall removed is always lit live, because a light map only fits the walls it was baked with.
+Doors, wardrobes and air-cons on a wall are found and tied to it by `scene.py`. In `viewer/units.js`, `layout.tv2` names the wall the suggested layout uses once the usual TV wall is hacked, and `hackNote` says where the list of walls comes from if not from the developer's legend. Export the unit, then add it to `HACK` in `viewer/check.py`. A design with a wall removed is always lit live, because a light map only fits the walls it was baked with.
 
 ### Checks
 

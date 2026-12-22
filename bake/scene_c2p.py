@@ -19,10 +19,10 @@ c=lambda r,*a:C.append((r,)+a)
 c('out',340,-20,700,61,-1,3.2); c('out',345,-20,463,115,-1,3.2); c('out',471,-20,574,87,-1,3.2); c('out',582,-20,684,87,-1,3.2)
 c('out',697,-20,830,30,-1,3.2); c('out',806,-20,860,76,-1,3.2); c('out',340,352,575,460,-1,3.2)
 HN=2.6
-c('living',691,112,803,347,0,H); c('living',803,287,828,347,0,HN)
+c('living',691,112,803,347,0,H); c('living',688,112,691,227,0,H); c('living',803,287,828,347,0,HN)
 c('balcony',697,32,803,83,0,H); c('balcony',714,83,803,108,0,H); c('balcony',714,108,803,112,0,2.42); c('balcony',697,30,806,32,0,H)   # open to the floor: a glass railing, not a parapet
-c('master',351,119,463,271,0,2.7); c('bed2',471,91,574,223,0,2.7); c('bed3',582,91,684,223,0,2.7)
-c('corridor',467,227,691,271,0,HC); c('corridor',463,229,467,269,0,DH); c('corridor',531,223,571,227,0,DH); c('corridor',584,223,624,227,0,DH)
+c('master',351,119,463,271,0,2.7); c('bed2',471,91,574,223,0,2.7); c('bed3',582,91,684,223,0,2.7); c('master',463,144,467,271,0,2.7); c('bed2',574,144,578,223,0,2.7)   # past the columns the partitions are 100 mm
+c('corridor',471,227,691,271,0,HC); c('corridor',467,229,471,269,0,DH); c('corridor',531,223,571,227,0,DH); c('corridor',584,223,624,227,0,DH)
 c('corridor',501,271,532,275,0,DH); c('corridor',614,271,652,275,0,DH); c('master',418,271,458,275,0,DH)
 c('mbath',351,275,463,348,0,HC); c('bath2',471,275,535,348,0,HC); c('bath2',535,307,575,348,0,HC)
 c('kitchen',582,275,680,347,0,HC); c('kitchen',582,347,657,407,0,HC); c('kitchen',680,277,691,316,1.05,2.2)
@@ -40,9 +40,13 @@ def smat(r,ax,s,p):
     if r=='kitchen': return 'kstone' if p[2]>.88 and p[2]<1.55 else 'paint'
     if r in('hs','balcony'): return 'paint'
     return 'wallc'
+# the thin partitions between the bedrooms, marked yellow on a marked-up sales plan
+HACKW[:]=[('a',('living','bed3')),('b',('bed3','corridor')),('c',('bed2','bed3')),('d',('bed2','corridor')),('e',('bed2','master'))]
+hack('a','bed3',684,112,688,223,2.7); hack('b','corridor',582,223,684,227,HC); hack('c','bed2',578,144,582,223,2.7); hack('d','corridor',471,223,578,227,HC); hack('e','bed2',467,144,471,223,2.7)
+hack('ab','corridor',684,223,688,227,HC); hack('bcd','corridor',578,223,582,227,HC); hack('de','corridor',467,223,471,227,HC); hack('de','corridor',467,227,471,271,HC)   # corners go once every wall that meets there has gone
 shell(C,smat,{('living','rug_c2p'):lambda x,y:np.stack([(x-693)/108,(y-114)/231],-1),('master','rug_c2m'):lambda x,y:np.stack([(x-351)/100,(y-119)/100],-1)})
 # ---------------- doors, entrance
-door('corridor',463,229,467,269); door('corridor',531,223,571,227); door('corridor',584,223,624,227); door('corridor',501,271,532,275); door('master',418,271,458,275)
+door('corridor',467,229,471,269); door('corridor',531,223,571,227); door('corridor',584,223,624,227); door('corridor',501,271,532,275); door('master',418,271,458,275)
 door('corridor',614,271,652,275); door('kitchen',621,407,652,410,m=('white','white')); door('kitchen',657,364,669,394,m=('white','white'))
 with room('living'):
     main_door('living',828,318.5,-1,'dark','pull',hi=True)
@@ -266,6 +270,6 @@ with room('balcony'):
 D_=(.78,.9,1.0)
 for x0,x1,y in((352,462,116),(472,573,94),(583,683,94)): area(((X(x0)+X(x1))/2,Y(y),1.25),(0,-1,0),(1,0,0),(x1-x0)/S,2.4,1.,D_,True)
 area((X(750),Y(42),1.45),(0,-1,0),(1,0,0),2.5,2.5,1.5,D_,True); area((X(513),Y(346),1.65),(0,1,0),(1,0,0),.65,1.,.6,D_,True); area((X(442),Y(346),2.24),(0,1,0),(1,0,0),.8,.2,.4,D_,True); area((X(580),Y(394),1.6),(1,0,0),(0,1,0),.5,1.2,.6,D_,True)
-RC=dict(living=(691,112,828,347),balcony=(697,30,806,112),corridor=(463,227,691,271),master=(351,119,463,275),bed2=(471,91,574,227),bed3=(582,91,684,227),mbath=(351,275,463,348),bath2=(471,275,575,348),kitchen=(582,271,691,410),wc=(586,410,657,443),hs=(669,359,724,455))
+RC=dict(living=(688,112,828,347),balcony=(697,30,806,112),corridor=(463,227,691,271),master=(351,119,463,275),bed2=(471,91,574,227),bed3=(582,91,684,227),mbath=(351,275,463,348),bath2=(471,275,575,348),kitchen=(582,271,691,410),wc=(586,410,657,443),hs=(669,359,724,455))
 PC=dict(living=(745,200),balcony=(750,80),corridor=(575,249),master=(410,180),bed2=(520,190),bed3=(620,190),mbath=(410,310),bath2=(505,320),kitchen=(630,320),wc=(620,425),hs=(690,400))
 GRID=(13.2,11.); SPAN=16.4; START=(745,240)
