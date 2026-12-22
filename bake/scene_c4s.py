@@ -54,7 +54,7 @@ shell(C,smat,{('living','rug_c4l'):lambda x,y:np.stack([(x-391)/139,(y-137)/300]
 door('corridor',738,235.5,742,280.5); door('corridor',575,231,618,235); door('corridor',630,231,672,235); door('corridor',582,281,616,285); door('corridor',652,281,688,285); door('corridor',746,281,786,285)
 door('kitchen',421,369,459,375); door('kitchen',410,393,421,422,m=('white','white')); door('kitchen',537,403,568,407,w=1.5)
 with room('living'): # entrance
-    main_door('living',356,345,1,'frame','lever',hi=True)
+    main_door('living',356,369-(MDW/2+MDF)*S,1,'frame','lever',hi=False)   # against the south wall of the entrance passage
     B('p_white',356,316,356.6,320.5,1.2,1.3,.003,col=False)
 # ---------------- windows and curtains
 window('bed3',514,619,93.5,.06,2.5,[549,584],fin='R'); window('bed2',628,734,93.5,.06,2.5,[663,699],fin='L'); window('master',742,856,120.5,.06,2.5,[780,818],fin='L'); window('study',652,732,359.5,.95,2.25,[692],None,-1)

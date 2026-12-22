@@ -276,7 +276,7 @@ def corridor():
         for x in(470,527,580,636): spot(x,260,HC,1.5)
         B('frame',624,280.2,658,281.2,.02,2.2,.002,col=False); B('p_white',549.5,280.4,553,281,1.32,1.42,.003,col=False); B('p_blue',550.2,280.2,552.3,280.5,1.35,1.4,.001,col=False); B('p_white',603,239.8,606,240.5,1.15,1.24,.003,col=False)
 @fixed
-def entrance():
+def entrance(yc=343,hi=True):
     with room('living'): # entrance door leaf + handle
-        main_door('living',841,343,-1,'frame','lever',hi=True)
+        main_door('living',841,yc,-1,'frame','lever',hi=hi)
         with room('living'): B('p_grey',786,372.2,791,373,1.2,1.32,.003,col=False)
