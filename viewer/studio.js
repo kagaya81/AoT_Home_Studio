@@ -128,12 +128,22 @@ export function initStudio(ctx) {
     if (i.shape !== 'rug') {
       const hit = st.items.filter(o => o.id !== i.id && o.shape !== 'rug' && band(i, o) && overlap(P, corners(o)));
       if (hit.length) errors.push('Overlaps ' + hit[0].name + (hit.length > 1 ? ` and ${hit.length - 1} more` : ''));
-      if ((i.lift || 0) < 1.9) { const d = DOORS.filter(q => overlap(P, rectPoly(q.zone))); if (d.length) warnings.push(d.some(q => overlap(P, rectPoly([q.x0, q.z0, q.x1, q.z1]))) ? 'Blocks a doorway' : 'In the swing of a door'); }
+      if ((i.lift || 0) < 1.9) { const d = DOORS.filter(q => overlap(P, rectPoly(q.zone))); if (d.length) errors.push(d.some(q => overlap(P, rectPoly([q.x0, q.z0, q.x1, q.z1]))) ? 'Blocks a doorway' : 'In the door clearance'); }
       if ((i.lift || 0) < 1.9 && WARDS.some(q => overlap(P, rectPoly(q.zone)))) warnings.push('Less than 55 cm in front of wardrobe doors');
     }
     if (i.lift > 0 && i.shape !== 'tv') warnings.push(`Raised ${cm(i.lift)} cm: check support`);
     if (!fast && !errors.length && blocks(i)) { const all = reach(), wo = reach(i.id), lost = [...wo].filter(r => !all.has(r)); if (lost.length) warnings.push('Blocks the way into ' + lost.map(name).join(', ')); }
     return { errors, warnings, level: errors.length ? 'bad' : warnings.length ? 'warn' : 'good', title: errors.length ? 'Does not fit' : warnings.length ? 'Fits with caution' : 'Fits' };
+  }
+
+  // ---------- door clearance: nothing that stands on the floor may enter it
+  const inDoor = i => i.shape !== 'rug' && (i.lift || 0) < 1.9 && DOORS.some(q => overlap(corners(i), rectPoly(q.zone)));
+  const CLEAR_TIP = 'Keep the door clearance free: the shaded area in front of each door.';
+  function keepClear(i, prev) { // a move into a door clearance slides along its edge or stops; a piece already inside may move out freely
+    if (!inDoor(i) || inDoor({ ...i, ...prev })) return false;
+    const to = { x: i.x, z: i.z, rot: i.rot };
+    for (const t of [{ x: to.x, z: prev.z, rot: to.rot }, { x: prev.x, z: to.z, rot: to.rot }, prev]) { Object.assign(i, t); if (!inDoor(i)) break; }
+    $('#stip').textContent = CLEAR_TIP; return true;
   }
 
   // ---------- distance from a point to the nearest wall, fitting or furniture along a direction
@@ -338,10 +348,10 @@ export function initStudio(ctx) {
     const [x, z] = toPlan(e);
     if (!drag) { if (measure) showMeasure(x, z); return; }
     if (drag.kind === 'pan') { const r = svg.getBoundingClientRect(), k = vb[2] / r.width; if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3) drag.moved = true; setVB([drag.vb[0] - (e.clientX - drag.x) * k, drag.vb[1] - (e.clientY - drag.y) * k, vb[2], vb[3]]); return; }
-    const i = item(drag.id); if (!i) return;
+    const i = item(drag.id); if (!i) return; const prev = { x: i.x, z: i.z, rot: i.rot };
     if (drag.kind === 'rot') { const a = Math.atan2(x - i.x, -(z - i.z)) * 180 / Math.PI; i.rot = norm(e.altKey ? a : Math.round(a / 15) * 15); }
     else { drag.moved = true; i.x = x + drag.dx; i.z = z + drag.dz; if (!e.altKey) Object.assign(i, snapWall(i)); }
-    drawItems(); sync3D(); if (measure) showMeasure(x, z);
+    keepClear(i, prev); drawItems(); sync3D(); if (measure) showMeasure(x, z);
   });
   const endDrag = () => { if (!drag) return; const d = drag; drag = null; if (d.kind === 'pan') { if (!d.moved) select(null); return; } if (d.kind === 'move' && !d.moved) { past.pop(); return; } commit(); };
   svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
@@ -363,7 +373,11 @@ export function initStudio(ctx) {
     st.items.push(i); sel = i.id; setTab('item'); commit(); return i;
   }
   const fromCat = (t, extra = {}) => { const c = BYTYPE[t]; return { type: t, name: c[1], w: c[3], d: c[4], h: c[5], color: c[6], shape: c[7], lift: c[8] || 0, ...extra }; };
-  function mutate(f, history = true) { const i = item(sel); if (!i) return; if (history) snap(); f(i); Object.assign(i, clean(i)); commit(); }
+  function mutate(f, history = true) {
+    const i = item(sel); if (!i) return; if (history) snap(); const before = { ...i }, was = inDoor(i); f(i); Object.assign(i, clean(i));
+    if (!was && inDoor(i)) { for (const k of Object.keys(i)) if (!(k in before)) delete i[k]; Object.assign(i, before); if (history) past.pop(); $('#stip').textContent = CLEAR_TIP; refresh(); return; }
+    commit();
+  }
   function remove(id = sel) { if (!item(id)) return; snap(); st.items = st.items.filter(i => i.id !== id); if (sel === id) sel = null; commit(); }
   function duplicate() { const i = item(sel); if (!i) return; const c = { ...i }; delete c.id; const n = add(c, roomAt(i.x, i.z) || target); if (n) { } }
   function lookAt(i) { // stand in the same room, in front of the piece if there is space, and look at it
@@ -493,7 +507,7 @@ export function initStudio(ctx) {
   function floor3(e) { const r = el.getBoundingClientRect(); m2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); rc.setFromCamera(m2, ctx.cam); const d = rc.ray.direction, o = rc.ray.origin; if (d.y > -.01) return null; const t = -o.y / d.y; return [o.x + d.x * t, o.z + d.z * t]; }
   const view = $('#view');
   view.addEventListener('pointerdown', e => { if (!design || e.button > 0) return; const id = pick3(e); if (!id) return; e.stopPropagation(); select(id); const p = floor3(e), i = item(id); if (!p) return; snap(); drag3 = { id, dx: i.x - p[0], dz: i.z - p[1], moved: false, pid: e.pointerId }; view.setPointerCapture(e.pointerId); }, true);
-  view.addEventListener('pointermove', e => { if (!drag3) return; e.stopPropagation(); const p = floor3(e), i = item(drag3.id); if (!p || !i) return; drag3.moved = true; i.x = p[0] + drag3.dx; i.z = p[1] + drag3.dz; if (!e.altKey) Object.assign(i, snapWall(i)); sync3D(); drawItems(); }, true);
+  view.addEventListener('pointermove', e => { if (!drag3) return; e.stopPropagation(); const p = floor3(e), i = item(drag3.id); if (!p || !i) return; drag3.moved = true; const prev = { x: i.x, z: i.z, rot: i.rot }; i.x = p[0] + drag3.dx; i.z = p[1] + drag3.dz; if (!e.altKey) Object.assign(i, snapWall(i)); keepClear(i, prev); sync3D(); drawItems(); }, true);
   const up3 = e => { if (!drag3) return; e.stopPropagation(); const d = drag3; drag3 = null; if (!d.moved) past.pop(); else commit(); }; view.addEventListener('pointerup', up3, true); view.addEventListener('pointercancel', up3, true);
 
   // ---------- keyboard
