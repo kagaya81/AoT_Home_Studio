@@ -109,6 +109,9 @@ export function initStudio(ctx) {
   const within = (i, x, z, pad = 0) => { const [u, v] = local(i, x, z); return Math.abs(u) <= i.w / 2 + pad && Math.abs(v) <= i.d / 2 + pad; };
   function overlap(P, Q) { for (const poly of [P, Q]) for (let k = 0; k < 4; k++) { const a = poly[k], b = poly[(k + 1) % 4], nx = b[1] - a[1], nz = a[0] - b[0]; let p0 = 1e9, p1 = -1e9, q0 = 1e9, q1 = -1e9; for (const p of P) { const t = p[0] * nx + p[1] * nz; p0 = Math.min(p0, t); p1 = Math.max(p1, t); } for (const q of Q) { const t = q[0] * nx + q[1] * nz; q0 = Math.min(q0, t); q1 = Math.max(q1, t); } if (p1 <= q0 + 1e-6 || q1 <= p0 + 1e-6) return false; } return true; }
   const rectPoly = ([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]];
+  // a chair or stool may tuck under a table or desk as long as its centre stays outside the table's footprint
+  const TUCK = new Set(['chair', 'stool', 'office', 'bench']), UNDER = new Set(['table', 'round', 'desk']);
+  const tucks = (a, b) => TUCK.has(a.shape) && UNDER.has(b.shape) && !within(b, a.x, a.z);
   const band = (a, b) => (a.lift || 0) < (b.lift || 0) + b.h - .005 && (b.lift || 0) < (a.lift || 0) + a.h - .005;
   function cells(i, pad = 0) { const P = corners(i, pad), xs = P.map(p => p[0]), zs = P.map(p => p[1]), out = []; for (let x = Math.min(...xs) + CS / 2; x < Math.max(...xs); x += CS) for (let z = Math.min(...zs) + CS / 2; z < Math.max(...zs); z += CS) if (within(i, x, z, pad)) out.push(cellOf(x, z)); return out; }
 
@@ -136,7 +139,7 @@ export function initStudio(ctx) {
     if (wall > 0) errors.push(wall > n * .6 ? 'Outside the unit' : 'Crosses a wall');
     else if (fit > 0 && i.shape !== 'rug' && (i.lift || 0) < 1.7) errors.push('Hits a built-in fitting');
     if (i.shape !== 'rug') {
-      const hit = st.items.filter(o => o.id !== i.id && o.shape !== 'rug' && !(i.shape === 'tv' && o.shape === 'tvwall') && !(o.shape === 'tv' && i.shape === 'tvwall') && band(i, o) && overlap(P, corners(o)));
+      const hit = st.items.filter(o => o.id !== i.id && o.shape !== 'rug' && !(i.shape === 'tv' && o.shape === 'tvwall') && !(o.shape === 'tv' && i.shape === 'tvwall') && !tucks(i, o) && !tucks(o, i) && band(i, o) && overlap(P, corners(o)));
       if (hit.length) errors.push('Overlaps ' + hit[0].name + (hit.length > 1 ? ` and ${hit.length - 1} more` : ''));
       if ((i.lift || 0) < 1.9) { const d = DOORS.filter(q => overlap(P, rectPoly(q.zone))); if (d.length) errors.push(d.some(q => overlap(P, rectPoly([q.x0, q.z0, q.x1, q.z1]))) ? 'Blocks a doorway' : 'In the door clearance'); }
       if ((i.lift || 0) < 1.9 && WARDS.some(q => overlap(P, rectPoly(q.zone)))) warnings.push('Less than 55 cm in front of wardrobe doors');
@@ -191,7 +194,9 @@ export function initStudio(ctx) {
   const group = new THREE.Group(); group.name = 'studio'; scene.add(group);
   const matCache = new Map();
   // ---------- show-flat pieces: index, geometry on demand, materials lit by the room's reflections and baked contact shading
-  let CATI = {}, CATM = {}; const CATP = fetch('cat/index.json').then(r => r.ok ? r.json() : null).then(j => { if (j) { CATM = j.mats; for (const e of j.pieces) { const big = e.parts.reduce((a, b) => b.v > a.v ? b : a); CATI[e.id] = { ...e, color: CATM[big.m]?.col || '#bbb2a4', shape: shapeOf(e.id) }; } } }).catch(() => { });
+  let CATI = {}, CATM = {}; const CATP = fetch('cat/index.json').then(r => r.ok ? r.json() : null).then(j => { if (j) { CATM = j.mats; for (const e of j.pieces) { const body = e.parts.filter(p => p.ao), big = (body.length ? body : e.parts).reduce((a, b) => b.v > a.v ? b : a); /* colour from the piece itself, not the props on it */ CATI[e.id] = { ...e, color: CATM[big.m]?.col || '#bbb2a4', shape: shapeOf(e.id) }; } } }).catch(() => { });
+  // a design saved earlier can be drawn before the show-flat catalogue arrives: redraw its pieces as soon as it does (pieces take their colour from the catalogue)
+  CATP.then(() => { if (!st.items.some(i => i.model)) return; for (const i of st.items) if (i.model && CATI[i.model]) i.color = CATI[i.model].color; refresh(); });
   function shapeOf(id) { for (const [re, s] of [[/^(sofa|banquette|armchair|lounge)/, 'sofa'], [/^(bed|loft)/, 'bed'], [/^(chair|tub)/, 'chair'], [/^stool/, 'stool'], [/^(dining-round|coffee-round|side|pouf)/, 'round'], [/^(dining|coffee|bistro|foosball)/, 'table'], [/^(desk|console)/, 'desk'], [/^(sideboard|cabinet|shelf|tall|night|bar)/, 'cabinet'], [/^(plant|tree|planter)/, 'plant'], [/^bench/, 'bench']]) if (re.test(id)) return s; return 'box'; }
   const fromPiece = (id, extra = {}) => { const e = CATI[id]; return { type: 'piece', model: id, name: e.name, w: e.w, d: e.d, h: e.h, color: e.color, shape: e.shape, lift: 0, ...extra }; };
   const texCache = new Map(), TL = new THREE.TextureLoader();
