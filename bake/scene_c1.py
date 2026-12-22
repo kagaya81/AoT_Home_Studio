@@ -78,8 +78,7 @@ shell(C,smat,{('living','rug_c4l'):lambda x,y:np.stack([(x-380)/98,(y-121)/93],-
 # ---------------- doors, entrance
 door('corridor',550,227,591,232); door('corridor',606,227,646,232); door('corridor',709,232.5,713,272.5); door('master',715,273,753,277); door('corridor',629,273,663,277); door('hs',457,385,488,395,m=('white','white'))
 with room('living'): # front door on the west wall of the foyer
-    for a,b in((298,300.5),(344.5,347)): B('frame',339,a,341.4,b,0,2.2,.003,skip='-z')
-    B('frameH',339,298,341.6,347,2.14,2.21,.003); B('walnut',339,300.5,340.2,344.5,0,2.14,.002); tube('bronze',[(X(341),Y(338),.95),(X(341),Y(338),1.2)],.011); B('p_black',339.8,336.5,340.6,339.5,.9,1.25,.004)
+    main_door('living',339,322.5,1,'walnut','lever',hi=True)
 # ---------------- windows and curtains
 window('bed2',490,595,89.5,.06,2.5,[525,560],fin='R'); window('bed3',604,709,89.5,.06,2.5,[639,674],fin='L'); window('master',713,827,112.5,.06,2.5,[751,789],fin='L')
 pel('master',713,827,115,121.5); pel('bed2',490,595,92,98.5); pel('bed3',604,709,92,98.5)

@@ -112,7 +112,7 @@ shell(C,smat,{('living','rug_c4l'):lambda x,y:np.stack([(x-400)/100,(y-145)/96],
 door('corridor',689,242,730,246); door('corridor',746.6,242,786.6,246); door('corridor',858,242,898,246); door('corridor',963,252,967,288); door('corridor',670,290,704,294); door('corridor',858,290,898,294)
 door('master',972,289,1012,294); door('jmaster',845.6,298,854,331); door('kitchen',535,405,545,440,m=('white','white')); door('wc',592,450,615,454,w=1.5)
 with room('dry'):  # front door on the west wall of the entrance nook
-    B('frame',370,337,371.4,385,0,2.24,.003,skip='-z'); B('dark',371.2,340,372.2,382,0,2.18,.003); tube('steel',[(X(372.8),Y(374),.9),(X(373.4),Y(374),.9),(X(373.4),Y(374),1.25),(X(372.8),Y(374),1.25)],.011)
+    main_door('dry',370,361,1,'dark','pull',hi=True)
 # ---------------- windows and curtains
 window('bed5',627,732,106,.06,2.5,[679],fin='R'); window('bed3',740.6,845.6,106,.06,2.5,[793],fin='L'); window('bed4',854,958,118,.06,2.5,[906],fin='L'); window('master',967,1084,118,.06,2.5,[1006,1045],fin='L'); window('jmaster',854,958,429,.06,2.5,[906],s=-1)
 pel('bed5',627,732,108,114.5); pel('bed3',740.6,845.6,108,114.5); pel('bed4',854,958,120,126.5); pel('master',967,1084,120,126.5); pel('jmaster',854,958,420.5,427)

@@ -57,7 +57,7 @@ def smat(r,ax,s,p):
 shell(C,smat,{('living','rug_c2p'):lambda x,y:np.stack([(x-752)/114,(y-140)/126],-1),('master','rug_c2m'):lambda x,y:np.stack([(x-328)/100,(y-121)/100],-1)})
 # ---------------- doors
 door('corridor',440,240.5,448,280.5); door('corridor',506,235,547,240); door('corridor',559,235,599,240); door('corridor',506,281,547,285); door('corridor',398,281,438,285); door('corridor',585,281,619,285)
-door('kitchen',696,281,732,287); door('kitchen',729,453,759,457,w=1.5); door('kitchen',763,416,773,443); door('living',890,339,894,395,h=2.2)
+door('kitchen',696,281,732,287); door('kitchen',729,453,759,457,w=1.5); door('kitchen',763,416,773,443)
 with off(49,24): entrance()
 # ---------------- windows
 window('master',328,440,118,.06,2.5,[368,404],fin='R'); window('bed2',448,549,103.5,.06,2.5,[478,514],fin='R'); window('bed3',557,657,103.5,.06,2.5,[591,625],fin='L'); window('bed4',448,549,414.5,.92,2.5,[482,516],None,-1)

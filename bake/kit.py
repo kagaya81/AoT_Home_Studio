@@ -133,6 +133,23 @@ def slider(x0,x1,y0,y1,n):
         for p,q,t in L: panel(*((a+b-q,a+b-p) if flip else (p,q)),t)
     if n==6: m=(x0+x1)/2; three(x0,m,False); three(m,x1,True)
     else: three(x0,x1,False)
+MDW,MDH,MDF=1.0,2.1,.06   # main door: leaf width and height, frame width (m), the same in every unit
+@fixed
+def main_door(r,xw,yc,s,leaf='dark',handle='pull',hi=True):
+    """Closed main door on a wall plane x=xw (plan px), centred at y=yc, room on the +x side when s>0.
+    handle: 'pull' (steel D pull) or 'lever' (bronze lever on a black plate), near the high-y end when hi."""
+    w,f=MDW*S/2,MDF*S; xs=lambda a,b:(min(xw+s*a,xw+s*b),max(xw+s*a,xw+s*b))
+    DOORS.append(_rect(min(xw,xw-s*4),yc-w,max(xw,xw-s*4),yc+w))   # keep-clear zone for Design mode
+    with room(r):
+        fa,fb=xs(0,2.4); la,lb=xs(0,1.2); pa,pb=xs(1.2,1.6)
+        for a,b in((yc-w-f,yc-w),(yc+w,yc+w+f)): B('frame',fa,a,fb,b,0,MDH+MDF,.003,skip='-z')
+        B('frameH',fa,yc-w-f,fb,yc+w+f,MDH,MDH+MDF,.003)
+        B(leaf,la,yc-w,lb,yc+w,0,MDH,.002)
+        yh=yc+(w-.08*S)*(1 if hi else -1); xh=xw+s*1.9
+        if handle=='lever':
+            tube('bronze',[(X(xh),Y(yh),.95),(X(xh),Y(yh),1.2)],.011); B('p_black',pa,yh-1.5,pb,yh+1.5,.9,1.25,.004)
+        else:
+            tube('steel',[(X(xw+s*1.6),Y(yh),.9),(X(xw+s*2.2),Y(yh),.9),(X(xw+s*2.2),Y(yh),1.25),(X(xw+s*1.6),Y(yh),1.25)],.011)
 @loosef
 def pel(r,x0,x1,ya,yb): # curtain pelmet
     with room(r): B('ceil',x0,ya,x1,yb,2.5,2.7,.002,skip='+z-x+x',col=False)

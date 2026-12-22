@@ -227,7 +227,7 @@ shell(C,smat,{('living','rug_c4l'):lambda x,y:np.stack([(x-412)/124,(y-140)/248]
 door('corridor',689,242,730,246); door('corridor',746.6,242,786.6,246); door('corridor',846,252,854,288); door('corridor',670,290,704,294); door('corridor',746.6,290,787.6,296); door('master',861.6,287,901.6,291)
 door('kitchen',512,458,538,462,m=('white','white')); door('kitchen',442,425,453,454,m=('white','white'))
 with room('living'):
-    B('frame',333,333,334.4,383,0,2.24,.003,skip='-z'); B('dark',334.2,336,335.2,380,0,2.18,.003); tube('steel',[(X(335.8),Y(372),.9),(X(336.4),Y(372),.9),(X(336.4),Y(372),1.25),(X(335.8),Y(372),1.25)],.011)
+    main_door('living',333,358,1,'dark','pull',hi=True)
     for x in(533,570): B('frame',x-1,293.4,x+1,298.6,0,DH,.003,skip='-z')
     B('frameH',532,293.4,571,298.6,DH-.05,DH+.012,.003)
 # ---------------- windows and curtains

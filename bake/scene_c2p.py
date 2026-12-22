@@ -45,7 +45,7 @@ shell(C,smat,{('living','rug_c2p'):lambda x,y:np.stack([(x-693)/108,(y-114)/231]
 door('corridor',463,229,467,269); door('corridor',531,223,571,227); door('corridor',584,223,624,227); door('corridor',501,271,532,275); door('master',418,271,458,275)
 door('corridor',614,271,652,275); door('kitchen',621,407,652,410,m=('white','white')); door('kitchen',657,364,669,394,m=('white','white'))
 with room('living'):
-    B('frame',826.6,294,828,343,0,2.24,.003,skip='-z'); B('dark',825.8,297,826.8,340,0,2.18,.003); tube('steel',[(X(825.2),Y(334),.9),(X(824.6),Y(334),.9),(X(824.6),Y(334),1.25),(X(825.2),Y(334),1.25)],.011)
+    main_door('living',828,318.5,-1,'dark','pull',hi=True)
     with loose(): B('white',812,343.5,826,347,.88,.92,.004); vase('p_green',818,345,.92,1.1,0); leaves('leafd',(X(818),Y(345),1.15),40,.12,.07,4,.7)
 # ---------------- windows and curtains
 window('master',351,463,117,.06,2.5,[407],fin='R'); window('bed2',471,574,89,.06,2.5,[522],fin='R'); window('bed3',582,684,89,.06,2.5,[633],fin='L')

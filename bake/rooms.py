@@ -278,5 +278,5 @@ def corridor():
 @fixed
 def entrance():
     with room('living'): # entrance door leaf + handle
-        B('frame',841.5,317,843.5,369,0,2.16,.003); tube('bronze',[(X(839.6),Y(363),.95),(X(839.6),Y(363),1.15)],.011); B('p_black',840.6,361.4,841.6,364.6,.9,1.2,.006); 
+        main_door('living',841,343,-1,'frame','lever',hi=True)
         with room('living'): B('p_grey',786,372.2,791,373,1.2,1.32,.003,col=False)
