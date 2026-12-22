@@ -28,11 +28,19 @@ const CAT = [
   ['dryer', 'Tumble dryer', 'Kitchen and laundry', .60, .65, .85, '#e4e3df', 'appliance'], ['dispenser', 'Water dispenser', 'Kitchen and laundry', .32, .36, 1.05, '#e2e2df', 'box'],
   ['ochair', 'Outdoor lounge chair', 'Balcony', .72, .75, .78, '#b9a385', 'armchair'], ['otable', 'Bistro table', 'Balcony', .60, .60, .72, '#3d3a36', 'round'],
   ['shoe', 'Shoe cabinet', 'Storage', 1.00, .35, 1.00, '#cbbba5', 'cabinet'], ['mirror', 'Floor mirror', 'Storage', .60, .05, 1.70, '#c9c3b8', 'mirror'],
+  ['piano', 'Upright piano', 'Music', 1.50, .60, 1.25, '#1d1b1c', 'piano'], ['pbench', 'Piano bench', 'Music', .76, .36, .50, '#1d1b1c', 'bench'], ['dpiano', 'Digital piano', 'Music', 1.36, .40, .85, '#2b2a2c', 'dpiano'],
+  ['massage', 'Massage chair', 'Living', .85, 1.35, 1.15, '#5b4b43', 'massage'], ['recliner', 'Recliner', 'Living', .90, .95, 1.02, '#8a7766', 'armchair'], ['pouf', 'Pouf', 'Living', .50, .50, .42, '#c9b8a0', 'pouf'],
+  ['aquarium', 'Aquarium on stand', 'Living', 1.20, .45, 1.35, '#3b3a3a', 'aquarium'], ['fan', 'Standing fan', 'Living', .42, .40, 1.25, '#efefec', 'fan'], ['purifier', 'Air purifier', 'Living', .32, .32, .70, '#e9e9e6', 'purifier'],
+  ['altar', 'Altar cabinet', 'Living', 1.20, .50, 1.05, '#7b4a32', 'altar'], ['mahjong', 'Mahjong table', 'Dining', .90, .90, .76, '#7d6450', 'mahjong'],
+  ['vanity', 'Dressing table with mirror', 'Bedroom', 1.00, .45, 1.45, '#d9cdbd', 'vanity'], ['playpen', 'Baby playpen', 'Bedroom', 1.25, 1.25, .65, '#e9e4dc', 'playpen'],
+  ['washer', 'Washing machine', 'Kitchen and laundry', .60, .62, .85, '#ecebe7', 'appliance'], ['drying', 'Clothes drying rack', 'Kitchen and laundry', 1.50, .60, 1.05, '#c8cdd0', 'drying'],
+  ['treadmill', 'Treadmill', 'Fitness and hobbies', .80, 1.80, 1.40, '#2a2b2e', 'treadmill'], ['bike', 'Bicycle', 'Fitness and hobbies', 1.70, .55, 1.00, '#33536f', 'bicycle'],
+  ['cattree', 'Cat tree', 'Pets', .60, .60, 1.50, '#e1d6c6', 'cattree'], ['crate', 'Dog crate', 'Pets', .92, .60, .66, '#2d2d30', 'crate'], ['rack', 'Coat stand', 'Storage', .50, .50, 1.75, '#4a3a30', 'rack'],
 ];
 const BYTYPE = Object.fromEntries(CAT.map(c => [c[0], c]));
 const TVW_TOP = .62;   // TV wall: top of the floating console, where the TV stands
 const SHAPES = { box: 'Box', sofa: 'Sofa', armchair: 'Armchair', table: 'Table', round: 'Round table', chair: 'Chair', bed: 'Bed', cabinet: 'Cabinet', wardrobe: 'Wardrobe', shelf: 'Shelf', desk: 'Desk', tv: 'TV', fridge: 'Fridge', appliance: 'Appliance', rug: 'Rug', plant: 'Plant', lamp: 'Lamp', mirror: 'Mirror' };
-const WALLISH = new Set(['sofa', 'sectional', 'bed', 'bunk', 'cabinet', 'wardrobe', 'shelf', 'desk', 'fridge', 'appliance', 'mirror', 'crib', 'sideboard', 'sbtop', 'wallcab', 'tvwall']);
+const WALLISH = new Set(['piano', 'dpiano', 'aquarium', 'altar', 'vanity', 'massage', 'sofa', 'sectional', 'bed', 'bunk', 'cabinet', 'wardrobe', 'shelf', 'desk', 'fridge', 'appliance', 'mirror', 'crib', 'sideboard', 'sbtop', 'wallcab', 'tvwall']);
 const LOW_WALK = new Set(['rug']);
 const PAINTS = [['Developer white', '#f3f1ed'], ['Warm white', '#f1ebe0'], ['Linen', '#e8dfd0'], ['Greige', '#d8d0c4'], ['Sage', '#c9d1bf'], ['Mist blue', '#c8d3da'], ['Blush', '#ead6cf'], ['Clay', '#c9a990'], ['Olive', '#8f9473'], ['Charcoal', '#5b5a57']];
 const FLOORS = [['Developer vinyl', '#ffffff'], ['Natural oak', '#f0dcc0'], ['Smoked oak', '#c9b8a6'], ['Ash grey', '#d9d8d5'], ['Walnut', '#9c7a62']];
@@ -362,6 +370,121 @@ export function initStudio(ctx) {
         }
         break;
       }
+      // household items
+      case 'piano': {   // upright: tall case at the back, keyboard shelf on two legs, music desk, pedals
+        const P = mat(C, r, .16, .05), cd = d * .55, kz = -d / 2 + cd, ky = .72;
+        rb(P, w, h, cd, 0, 0, -d / 2 + cd / 2, .015); rb(P, w, .07, d - cd, 0, ky - .07, kz + (d - cd) / 2, .01);
+        for (const s of [-1, 1]) { rb(P, .07, .17, d - cd + .01, s * (w / 2 - .035), ky - .05, kz + (d - cd) / 2, .01); tc(P, .03, .035, ky - .07, s * (w / 2 - .09), 0, d / 2 - .07); rb(P, .1, .04, .14, s * (w / 2 - .09), 0, d / 2 - .1, .01); }
+        const kw = w - .16, nW = 52, ww = kw / nW; rb(Wt, kw, .022, .15, 0, ky, d / 2 - .1, .003);
+        for (let k = 0; k < nW - 1; k++) { const n7 = k % 7; if (n7 === 2 || n7 === 6) continue; rb(K, ww * .55, .018, .09, -kw / 2 + ww * (k + 1), ky + .02, d / 2 - .13, .002); }
+        rb(P, w - .16, .14, .02, 0, ky + .12, kz + .01, .004, -.12); rb(P, w, .03, cd + .02, 0, h - .03, -d / 2 + cd / 2, .01);
+        for (let k = -1; k <= 1; k++) rb(St, .03, .015, .07, k * .07, .04, kz + .05, .004);
+        break;
+      }
+      case 'dpiano': {
+        const P = mat(C, r, .3, .1), ky = h - .14; rb(P, w, .13, d, 0, ky, 0, .015);
+        const kw = w - .1, nW = 52, ww = kw / nW; rb(Wt, kw, .02, .14, 0, ky + .1, d / 2 - .09, .003);
+        for (let k = 0; k < nW - 1; k++) { const n7 = k % 7; if (n7 === 2 || n7 === 6) continue; rb(K, ww * .55, .016, .085, -kw / 2 + ww * (k + 1), ky + .115, d / 2 - .115, .002); }
+        rb(K, w - .3, .04, .01, 0, ky + .1, -d / 2 + .1, .003);
+        for (const s of [-1, 1]) rb(P, .03, ky, d - .06, s * (w / 2 - .05), 0, 0, .006); rb(P, w - .1, ky * .7, .015, 0, .06, -d / 2 + .06, .004); rb(P, w * .35, .03, .2, 0, .02, .02, .006);
+        break;
+      }
+      case 'massage': {
+        const base = .12; rb(K, w * .8, base, d * .7, 0, 0, -.05, .03);
+        for (const s of [-1, 1]) rb(M, .2, .62, d * .62, s * (w / 2 - .1), base, -.1, .08);
+        rb(L, w - .38, .22, d * .45, 0, base + .2, -.08, .07);
+        const bk = rb(L, w - .36, h - .3, .3, 0, .25, -d / 2 + .25, .1, -.42); bk.position.z += .05;
+        rb(Wt, w - .5, .16, .14, 0, h - .3, -d / 2 + .02, .06, -.42);
+        const lr = rb(M, w - .44, .48, .24, 0, .02, d / 2 - .2, .08, .55); lr.position.y = .2;
+        break;
+      }
+      case 'pouf': { cy(L, Math.min(w, d) / 2, h - .02, 0, .01, 0); ring(L, Math.min(w, d) / 2 - .01, 0, h - .03, 0).scale.set(Math.min(w, d) / 2 - .01, Math.min(w, d) / 2 - .01, .6); cy(M, Math.min(w, d) / 2 - .01, .02, 0, 0, 0); break; }
+      case 'aquarium': {
+        const sh = .75; legs(.08, .05, .02, D); rb(M, w, sh - .08, d, 0, .08, 0, .008); for (let k = 0; k < 2; k++) rb(F, w / 2 - .01, sh - .1, .016, -w / 4 + k * w / 2, .09, d / 2 + .002, .004);
+        for (const s of [-1, 1]) pull(s * .05, sh * .6, d / 2 + .018, .14);
+        const Gl = mat('#cfe2e4', r, .04, 0); Gl.transparent = true; Gl.opacity = .22; Gl.depthWrite = false; const Wa = mat('#5fa3b5', r, .1, 0); Wa.transparent = true; Wa.opacity = .35; Wa.depthWrite = false;
+        const th = h - sh - .06; rb(K, w, .02, d, 0, sh, 0, .004); rb(Wa, w - .02, th * .85, d - .02, 0, sh + .02, 0, .002); rb(Gl, w, th, d, 0, sh + .02, 0, .003); rb(K, w + .01, .05, d + .01, 0, h - .05, 0, .006);
+        rb(mat('#cbb994', r, 1), w - .03, .04, d - .03, 0, sh + .02, 0, .004);
+        for (let k = 0; k < 9; k++) { const o = new THREE.Mesh(SPH, mat(k % 2 ? '#4d7a46' : '#6c9a4f', r, .8)); o.scale.set(.03, .12 + (k % 3) * .06, .03); o.position.set(-w / 2 + .1 + k * (w - .2) / 8, sh + .1 + (k % 3) * .04, -d / 4 + (k % 2) * .08); g.add(o); }
+        for (let k = 0; k < 3; k++) { const o = new THREE.Mesh(SPH, mat('#e8863a', r, .5)); o.scale.set(.03, .015, .008); o.position.set(-.2 + k * .22, sh + th * (.4 + k * .12), .02); g.add(o); }
+        break;
+      }
+      case 'fan': {
+        cy(M, Math.min(w, d) * .42, .03, 0, 0, 0); tc(St, .015, .015, h - .3, 0, .03, 0); const hy = h - .17, rr = Math.min(w, .4) * .5 - .02;
+        const mo = new THREE.Mesh(SPH, M); mo.scale.set(.07, .07, .1); mo.position.set(0, hy, -.06); g.add(mo);
+        ring(M, rr, 0, hy, .03, false).scale.set(rr, rr, rr * .4); for (let k = 0; k < 9; k++) { const a = k * Math.PI / 9; const o = rb(M, rr * 2 - .01, .004, .004, 0, hy - .002, .03, .001); o.rotation.z = a; }
+        for (let k = 0; k < 3; k++) { const o = new THREE.Mesh(SPH, mat('#bfd0d8', r, .3)); o.scale.set(rr * .42, .05, .006); const p = new THREE.Group(); p.position.set(0, hy, .02); p.rotation.z = k * Math.PI * 2 / 3; o.position.x = rr * .45; p.add(o); g.add(p); }
+        break;
+      }
+      case 'purifier': { rb(M, w, h, d, 0, 0, 0, Math.min(w, d) * .3); cy(mat(shade(C, -.25), r, .6), Math.min(w, d) * .34, .01, 0, h - .004, 0); rb(mat(shade(C, -.1), r, .7), w * .7, h * .5, .004, 0, h * .15, d / 2, .002); rb(K, .05, .015, .004, 0, h - .1, d / 2 + .001, .002); break; }
+      case 'altar': {
+        const lowH = h * .78; rb(D, w - .04, .08, d - .04, 0, 0, 0, .004); rb(M, w, lowH - .08, d, 0, .08, 0, .01);
+        for (let k = 0; k < 2; k++) rb(F, w / 2 - .02, lowH - .14, .016, -w / 4 + k * w / 2, .11, d / 2 + .002, .004); for (const s of [-1, 1]) rb(mat('#b89a5a', r, .35, .8), .05, .05, .012, s * .06, lowH * .55, d / 2 + .014, .01);
+        rb(F, w + .04, .035, d + .02, 0, lowH, 0, .008); rb(M, w * .86, h - lowH - .035, d * .38, 0, lowH + .035, -d / 2 + d * .2, .01); rb(F, w * .9, .02, d * .42, 0, h - .02, -d / 2 + d * .21, .006);
+        for (const s of [-1, 1]) tc(mat('#b89a5a', r, .35, .8), .025, .02, .14, s * w * .3, lowH + .035, d * .15);
+        break;
+      }
+      case 'mahjong': {
+        rb(M, w, .045, d, 0, h - .045, 0, .012); bx(mat('#2f6a4a', r, .95), w - .1, .002, d - .1, 0, h, 0);
+        for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, o = rb(F, .26, .07, .02, Math.sin(a) * (d / 2 - .01), h - .12, Math.cos(a) * (d / 2 - .01), .004); o.rotation.y = a; }
+        rb(M, w - .1, .08, d - .1, 0, h - .125, 0, .006); legs(h - .045, .07, .028, D); break;
+      }
+      case 'vanity': {
+        const th = .75, t = .03; for (const s of [-1, 1]) tc(D, .016, .022, th - t, s * (w / 2 - .06), 0, d / 2 - .06), tc(D, .016, .022, th - t, s * (w / 2 - .06), 0, -d / 2 + .06);
+        rb(M, w, t, d, 0, th - t, 0, .01); rb(F, w * .45, .12, d - .06, w * .2, th - t - .12, 0, .006); pull(w * .2, th - t - .06, d / 2 - .015, .1, false);
+        const mh = Math.max(.3, h - th - .05), mw = Math.min(w * .6, mh * .8); rb(M, mw, mh, .025, 0, th, -d / 2 + .04, Math.min(mw, mh) * .45); rb(mat('#dfe4e6', r, .03, 1), mw - .04, mh - .04, .004, 0, th + .02, -d / 2 + .055, Math.min(mw, mh) * .43);
+        for (const s of [-1, 1]) tc(mat('#e7dfd3', r, .3), .022, .018, .09, s * w * .35, th, 0);
+        break;
+      }
+      case 'playpen': {
+        const Pn = mat('#f3f1ec', r, .9); Pn.transparent = true; Pn.opacity = .55; Pn.depthWrite = false;
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) rb(M, .04, h, .04, sx * (w / 2 - .02), 0, sz * (d / 2 - .02), .015);
+        for (const sz of [-1, 1]) { rb(M, w, .035, .035, 0, h - .035, sz * (d / 2 - .02), .015); rb(Pn, w - .06, h - .1, .006, 0, .05, sz * (d / 2 - .02), .002); }
+        for (const sx of [-1, 1]) { rb(M, .035, .035, d, sx * (w / 2 - .02), h - .035, 0, .015); rb(Pn, .006, h - .1, d - .06, sx * (w / 2 - .02), .05, 0, .002); }
+        rb(mat('#d9cfe0', r, .95), w - .08, .04, d - .08, 0, 0, 0, .015); break;
+      }
+      case 'cattree': {
+        const Si = mat('#cdb48a', r, 1), mw = Math.min(w, d); rb(L, w, .04, d, 0, 0, 0, .015);
+        cy(Si, .05, h * .55, -w * .22, .04, -d * .18); cy(Si, .05, h - .1, w * .22, .04, d * .15); cy(Si, .045, h * .32, -w * .2, .04, d * .22);
+        rb(L, mw * .55, .03, mw * .5, -w * .18, h * .33, d * .18, .02); rb(L, mw * .6, .03, mw * .55, -w * .15, h * .58, -d * .15, .02);
+        rb(L, mw * .6, .12, mw * .55, w * .15, h - .12, d * .12, .05); rb(M, mw * .5, .06, mw * .45, w * .15, h - .06, d * .12, .04);
+        rb(L, mw * .42, .26, mw * .36, w * .2, .04, -d * .25, .06); cy(K, .06, .002, w * .2, .14, -d * .25 + mw * .18 + .001).rotation.x = Math.PI / 2;
+        break;
+      }
+      case 'crate': {
+        const Wi = mat(C, r, .4, .6); for (const sz of [-1, 1]) for (let x = -w / 2; x <= w / 2 + .001; x += w / Math.round(w / .05)) cy(Wi, .003, h, x, 0, sz * d / 2);
+        for (const sx of [-1, 1]) for (let z = -d / 2; z <= d / 2 + .001; z += d / Math.round(d / .05)) cy(Wi, .003, h, sx * w / 2, 0, z);
+        for (const y of [0, h * .33, h * .66, h - .004]) { rb(Wi, w, .006, .006, 0, y, d / 2, .002); rb(Wi, w, .006, .006, 0, y, -d / 2, .002); rb(Wi, .006, .006, d, w / 2, y, 0, .002); rb(Wi, .006, .006, d, -w / 2, y, 0, .002); }
+        for (let x = -w / 2; x <= w / 2 + .001; x += .1) rb(Wi, .004, .004, d, x, h - .004, 0, .001); rb(mat('#b8a58c', r, .95), w - .04, .05, d - .04, 0, 0, 0, .02); break;
+      }
+      case 'treadmill': {
+        rb(K, w, .2, d, 0, 0, 0, .04); rb(mat('#2c2d30', r, .9), w - .16, .01, d - .3, 0, .2, .05, .004);
+        for (const s of [-1, 1]) { rb(K, .07, .04, d - .25, s * (w / 2 - .04), .2, .04, .015); const u = rb(K, .06, h - .15, .06, s * (w / 2 - .05), .15, -d / 2 + .1, .02, -.12); }
+        rb(M, w, .08, .25, 0, h - .1, -d / 2 + .1, .03, .5); rb(K, w * .5, .006, .14, 0, h - .03, -d / 2 + .14, .004, .5);
+        for (const s of [-1, 1]) rb(St, .035, .035, .4, s * (w / 2 - .05), h - .3, -d / 2 + .38, .015);
+        break;
+      }
+      case 'bicycle': {
+        const V3 = THREE.Vector3, rr = Math.min(.34, h * .34), y = rr, xa = -w / 2 + rr, xb = w / 2 - rr, Fr = mat(C, r, .3, .5), Ti = K;
+        const rod = (a, b, t, m = Fr) => { const A_ = new V3(...a), B_ = new V3(...b), o = new THREE.Mesh(CYL, m), L_ = A_.distanceTo(B_); o.scale.set(t, L_, t); o.position.copy(A_).add(B_).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new V3(0, 1, 0), B_.clone().sub(A_).normalize()); g.add(o); };
+        for (const x of [xa, xb]) { const o = ring(Ti, rr, x, y, 0, false); o.scale.set(rr, rr, rr * 3.5); const hub = cy(St, .03, .08, x, y, -.04); hub.rotation.x = Math.PI / 2; hub.position.set(x, y, 0); for (let k = 0; k < 8; k++) rod([x, y, 0], [x + Math.cos(k * .785) * rr * .95, y + Math.sin(k * .785) * rr * .95, 0], .0015, St); }
+        const bb = [-.05, y * .95, 0], seat = [-.18, y + .55, 0], head = [xb - .1, y + .5, 0];
+        rod([xa, y, 0], bb, .012); rod(bb, seat, .016); rod(seat, [xa, y, 0], .011); rod(bb, head, .018); rod([seat[0] + .03, seat[1] - .05, 0], head, .016); rod(head, [xb, y, 0], .014);
+        rb(K, .26, .05, .12, seat[0] - .02, seat[1] + .02, 0, .025); rod([head[0], head[1], 0], [head[0] - .03, head[1] + .1, 0], .014); rod([head[0] - .03, head[1] + .1, -.24], [head[0] - .03, head[1] + .1, .24], .012, K);
+        cy(St, .07, .015, bb[0], bb[1], -.01).rotation.x = Math.PI / 2; break;
+      }
+      case 'drying': {
+        const V3 = THREE.Vector3, Wi = mat(C, r, .3, .7); const rod = (a, b, t) => { const A_ = new V3(...a), B_ = new V3(...b), o = new THREE.Mesh(CYL, Wi), L_ = A_.distanceTo(B_); o.scale.set(t, L_, t); o.position.copy(A_).add(B_).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new V3(0, 1, 0), B_.clone().sub(A_).normalize()); g.add(o); };
+        for (const sx of [-1, 1]) { rod([sx * w / 2, 0, -d / 2], [sx * w / 2, h, -.03], .012); rod([sx * w / 2, 0, d / 2], [sx * w / 2, h, .03], .012); rod([sx * w / 2, h * .45, -d / 4], [sx * w / 2, h * .45, d / 4], .01); }
+        for (let k = -3; k <= 3; k++) rod([-w / 2, h - .02 - Math.abs(k) * .12, k * d / 8], [w / 2, h - .02 - Math.abs(k) * .12, k * d / 8], .006);
+        const Cl = ['#e9e4da', '#8aa4b8', '#d9b18e']; for (let k = 0; k < 3; k++) rb(mat(Cl[k], r, .95), .38, .45, .01, -w / 3 + k * w / 3, h - .5 - (k % 2) * .1, (k - 1) * d / 8 + .02, .004);
+        break;
+      }
+      case 'rack': {
+        cy(M, Math.min(w, d) * .34, .025, 0, 0, 0); tc(M, .016, .02, h - .025, 0, .025, 0); cy(M, .03, .03, 0, h - .03, 0);
+        for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, o = rb(M, .14, .015, .015, Math.cos(a) * .07, h - .14 - (k % 2) * .08, Math.sin(a) * .07, .006); o.rotation.y = -a; o.rotation.z = .5; }
+        rb(mat('#7c8a7a', r, .95), .34, .55, .08, .12, h - .7, 0, .03); break;
+      }
       case 'shelf': {
         for (const s of [-1, 1]) rb(M, .025, h, d, s * (w / 2 - .0125), 0, 0, .006); bx(M, w, h, .01, 0, 0, -d / 2 + .005);
         const n = Math.max(2, Math.round(h / .36)), step = (h - .02) / n, BK = ['#7a5c48', '#c8b8a0', '#435263', '#a3473a', '#e3dccf', '#5b6b52', '#2f3033', '#c59a54'];
@@ -458,7 +581,7 @@ export function initStudio(ctx) {
       }
       else if (i.shape === 'wardrobe') deco = `<path class="ln" d="M${-w / 2} ${-d / 2}L${w / 2} ${d / 2}M${w / 2} ${-d / 2}L${-w / 2} ${d / 2}"/>`;
       else if (i.shape === 'chair' || i.shape === 'office') deco = `<line class="ln" x1="${-w / 2}" y1="${-d / 2 + .06}" x2="${w / 2}" y2="${-d / 2 + .06}"/>`;
-      const body = /round|stool|plant|lamp/.test(i.shape) ? `<ellipse class="body" rx="${w / 2}" ry="${d / 2}"/>` : `<rect class="body" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" rx="${i.shape === 'rug' ? .02 : .03}"/>`;
+      const body = /round|stool|plant|lamp|pouf|fan|rack/.test(i.shape) ? `<ellipse class="body" rx="${w / 2}" ry="${d / 2}"/>` : `<rect class="body" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" rx="${i.shape === 'rug' ? .02 : .03}"/>`;
       const fs = Math.max(.07, Math.min(.13, Math.min(w, d) * .22));
       const vert = (i.rot % 180 === 90) !== (w < d), lab = Math.min(w, d) > .32 || on ? `<text class="nm" x="${i.x}" y="${i.z}" dy="${fs * .35}" style="font-size:${fs}px" transform="rotate(${vert ? -90 : 0} ${i.x} ${i.z})">${esc(i.name.length > 18 && Math.max(w, d) < 1 ? i.name.slice(0, 16) + '…' : i.name)}</text>` : '';
       labels += lab;
@@ -530,7 +653,7 @@ export function initStudio(ctx) {
     for (const e of Object.values(CATI)) if (!q || (e.name + ' ' + e.group).toLowerCase().includes(q)) (pg[e.group] ||= []).push(e);
     const pieces = Object.entries(pg).map(([g, L]) => `<h4>${esc(g)}</h4><div class="cards pics">${L.map(e => `<button data-piece="${esc(e.id)}"><img src="cat/${esc(e.id)}.webp" alt="" loading="lazy" width="64" height="64"><span>${esc(e.name)}<small>${cm(e.w)} × ${cm(e.d)} × ${cm(e.h)}</small></span></button>`).join('')}</div>`).join('');
     for (const c of CAT) if (!q || (c[1] + ' ' + c[2]).toLowerCase().includes(q)) (groups[c[2]] ||= []).push(c);
-    const basic = Object.entries(groups).map(([g, L]) => `<h4>${g}</h4><div class="cards">${L.map(c => `<button data-add="${c[0]}"><i style="background:${c[6]}"></i><span>${esc(c[1])}<small>${cm(c[3])} × ${cm(c[4])} × ${cm(c[5])}</small></span></button>`).join('')}</div>`).join('');
+    const basic = Object.entries(groups).map(([g, L]) => `<h4>${g}</h4><div class="cards pics">${L.map(c => `<button data-add="${c[0]}"><img src="cat/s/${c[0]}.webp" alt="" loading="lazy" width="64" height="64"><span>${esc(c[1])}<small>${cm(c[3])} × ${cm(c[4])} × ${cm(c[5])}</small></span></button>`).join('')}</div>`).join('');
     $('#scat').innerHTML = (pieces ? `<p class="kicker">From the show flats</p>${pieces}` : '') + (basic ? `<p class="kicker">Simple shapes, any size</p>${basic}` : '') || '<p class="note">Nothing matches. Add your own piece below.</p>';
   }
   $('#sq').addEventListener('input', renderCat); CATP.then(renderCat);
