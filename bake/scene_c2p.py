@@ -22,7 +22,7 @@ HN=2.6
 c('living',691,112,803,347,0,H); c('living',688,112,691,227,0,H); c('living',803,287,828,347,0,HN)
 c('balcony',697,32,803,83,0,H); c('balcony',714,83,803,108,0,H); c('balcony',714,108,803,112,0,2.42); c('balcony',697,30,806,32,0,H)   # open to the floor: a glass railing, not a parapet
 c('master',351,119,463,271,0,2.7); c('bed2',471,91,574,223,0,2.7); c('bed3',582,91,684,223,0,2.7); c('master',463,144,467,271,0,2.7); c('bed2',574,144,578,223,0,2.7)   # past the columns the partitions are 100 mm
-c('corridor',471,227,691,271,0,HC); c('corridor',467,229,471,269,0,DH); c('corridor',531,223,571,227,0,DH); c('corridor',584,223,624,227,0,DH)
+c('corridor',498.5,227,691,271,0,HC); c('master',467,227,494.5,271,0,HC); c('corridor',494.5,229,498.5,269,0,DH); c('corridor',531,223,571,227,0,DH); c('corridor',584,223,624,227,0,DH)
 c('corridor',501,271,532,275,0,DH); c('corridor',614,271,652,275,0,DH); c('master',418,271,458,275,0,DH)
 c('mbath',351,275,463,348,0,HC); c('bath2',471,275,535,348,0,HC); c('bath2',535,307,575,348,0,HC)
 c('kitchen',582,275,680,347,0,HC); c('kitchen',582,347,657,407,0,HC); c('kitchen',680,277,691,316,1.05,2.2)
@@ -43,10 +43,10 @@ def smat(r,ax,s,p):
 # the thin partitions between the bedrooms, marked yellow on a marked-up sales plan
 HACKW[:]=[('a',('living','bed3')),('b',('bed3','corridor')),('c',('bed2','bed3')),('d',('bed2','corridor')),('e',('bed2','master'))]
 hack('a','bed3',684,112,688,223,2.7); hack('b','corridor',582,223,684,227,HC); hack('c','bed2',578,144,582,223,2.7); hack('d','corridor',471,223,578,227,HC); hack('e','bed2',467,144,471,223,2.7)
-hack('ab','corridor',684,223,688,227,HC); hack('bcd','corridor',578,223,582,227,HC); hack('de','corridor',467,223,471,227,HC); hack('de','corridor',467,227,471,271,HC)   # corners go once every wall that meets there has gone
+hack('ab','corridor',684,223,688,227,HC); hack('bcd','corridor',578,223,582,227,HC); hack('de','corridor',467,223,471,227,HC); hack('de','corridor',494.5,227,498.5,271,HC)   # corners go once every wall that meets there has gone
 shell(C,smat,{('living','rug_c2p'):lambda x,y:np.stack([(x-693)/108,(y-114)/231],-1),('master','rug_c2m'):lambda x,y:np.stack([(x-351)/100,(y-119)/100],-1)})
 # ---------------- doors, entrance
-door('corridor',467,229,471,269); door('corridor',531,223,571,227); door('corridor',584,223,624,227); door('corridor',501,271,532,275); door('master',418,271,458,275)
+door('corridor',494.5,229,498.5,269); door('corridor',531,223,571,227); door('corridor',584,223,624,227); door('corridor',501,271,532,275); door('master',418,271,458,275)
 door('corridor',614,271,652,275); door('kitchen',621,407,652,410,m=('white','white')); door('kitchen',657,364,669,394,m=('white','white'))
 with room('living'):
     main_door('living',828,318.5,-1,'dark','pull',hi=True)

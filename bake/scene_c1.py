@@ -55,13 +55,14 @@ c('out',300,42,362,287,-1,3.2); c('out',300,291,335,480,-1,3.2); c('out',335,361
 c('living',366,116,485,232,0,H); c('living',366,232,490,291,0,H); c('living',339,291,497,357,0,H); c('living',447,357,497,385,0,HC)
 c('balcony',366,38,480,87,0,H); c('balcony',366,87,460,112,0,H); c('balcony',371,112,460,116,0,2.42); c('balcony',366,36,480,38,0,H); c('out',480,36,486,67,-1,3.2)
 with room('balcony'): side_rail(480,37,67,-1)   # the east side is open (C2P's west side, mirrored); the west side is solid wall   # open to the floor: a glass railing, not a parapet
-c('corridor',490,232,709,273,0,HC)
+c('corridor',490,232,682,273,0,HC); c('master',686,232,713,273,0,HC)   # the master's own door stands in the corridor, 0.7 m before the room
+
 c('bed2',490,92,595,227,0,2.7); c('bed3',604,92,709,227,0,2.7); c('bed3',600,150,604,227,0,2.7); c('master',717,115,831,273,0,2.7); c('master',713,150,717,273,0,2.7)   # bedroom walls are 200 mm columns for the first 1.4 m from the window, then 100 mm partitions
 c('kitchen',497,277,597,347,0,HC); c('kitchen',502,347,597,381,0,HC); c('kitchen',497,273,545,277,0,HC)
 c('living',490,273,497,291,0,HC)   # open floor in front of the kitchen's glass corner, so the L of glass stands free
 c('bath2',644,277,710,354,0,HC); c('bath2',606,313,644,354,0,HC); c('mbath',718,278,831,328,0,HC); c('mbath',718,328,791,354,0,HC);   # per the Annex B3 plan: bath 2 with its shower under the services void, master bath in line with the master bedroom
 c('corridor',606,273,638,288,0,2.35); c('hs',452,395,535,458,0,2.6)   # DB/ST cupboard off the corridor; household shelter
-c('corridor',550,227,591,232,0,DH); c('corridor',606,227,646,232,0,DH); c('corridor',709,232,713,273,0,DH); c('master',725,273,761,278,0,DH); c('corridor',645,273,679,277,0,DH); c('hs',457,385,488,395,0,DH)
+c('corridor',550,227,591,232,0,DH); c('corridor',606,227,646,232,0,DH); c('corridor',682,232,686,273,0,DH); c('master',725,273,761,278,0,DH); c('corridor',645,273,679,277,0,DH); c('hs',457,385,488,395,0,DH)
 c('bed2',490,88,595,92,.06,2.5); c('bed3',604,88,709,92,.06,2.5); c('master',717,111,831,115,.06,2.5)
 c('bath2',672,354,702,358,1.15,2.15); c('mbath',766,354,792,358,1.15,2.15); c('kitchen',545,381,581,385,.95,2.2)
 def smat(r,ax,s,p):
@@ -80,10 +81,10 @@ def smat(r,ax,s,p):
 # the thin partitions the plan does not mark black ("wall not allowed to be hacked or altered" is solid black in its legend)
 HACKW[:]=[('a',('living','bed2')),('b',('bed2','corridor')),('c',('bed2','bed3')),('d',('bed3','corridor')),('e',('bed3','master'))]
 hack('a','bed2',485,116,490,227,2.7); hack('b','corridor',490,227,595,232,HC); hack('c','bed2',595,150,600,227,2.7); hack('d','corridor',600,227,709,232,HC); hack('e','bed3',709,150,713,227,2.7)
-hack('ab','corridor',485,227,490,232,HC); hack('bcd','corridor',595,227,600,232,HC); hack('de','corridor',709,227,713,232,HC); hack('de','corridor',709,232,713,273,HC)   # corners go once every wall that meets there has gone
+hack('ab','corridor',485,227,490,232,HC); hack('bcd','corridor',595,227,600,232,HC); hack('de','corridor',709,227,713,232,HC); hack('de','corridor',682,232,686,273,HC)   # corners go once every wall that meets there has gone
 shell(C,smat,{('living','rug_c4l'):lambda x,y:np.stack([(x-380)/98,(y-121)/93],-1),('master','rug_c4m'):lambda x,y:np.stack([(x-713)/114,(y-115)/158],-1)})
 # ---------------- doors, entrance
-door('corridor',550,227,591,232); door('corridor',606,227,646,232); door('corridor',709,232.5,713,272.5); door('master',725,273,761,278); door('corridor',645,273,679,277)
+door('corridor',550,227,591,232); door('corridor',606,227,646,232); door('corridor',682,232.5,686,272.5); door('master',725,273,761,278); door('corridor',645,273,679,277)
 with room('corridor'):   # DB/ST: a pair of flush cupboard doors in the corridor wall
     B('white',606.3,273.3,637.7,274.3,.02,2.33,.003); B('dark',621.85,273.1,622.15,274.3,.03,2.32,0,col=False)
     for x in(619.5,624.5): B('steel',x-.25,272.7,x+.25,273.3,1.0,1.25,.001,col=False)

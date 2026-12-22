@@ -6,15 +6,15 @@ from rooms import *
 C=[] # carve: room,x0,y0,x1,y1,z0,z1
 c=lambda r,*a:C.append((r,)+a)
 c('out',250,0,900,55,-1,3.2); c('out',250,0,676,102,-1,3.2); c('out',250,0,449,125,-1,3.2); c('out',250,368,449,600,-1,3.2); c('out',566,368,614,457,-1,3.2); c('out',449,415,566,600,-1,3.2); c('out',250,0,320,600,-1,3.2)
-c('master',328,129,449,288,0,2.7); c('corridor',453,244,676,288,0,HC); c('bed2',453,106,558,240,0,2.7); c('bed3',562,106,671,240,0,2.7); c('bed4',453,292,562,411,0,2.7)
+c('master',328,129,445,288,0,2.7); c('master',445,160.5,449,288,0,2.7); c('master',449,244,487,288,0,HC); c('corridor',491,244,676,288,0,HC); c('bed2',453,106,558,240,0,2.7); c('bed3',566,106,671,240,0,2.7); c('bed3',562,160.5,566,240,0,2.7); c('bed4',453,292,562,411,0,2.7)
 c('mbath',328,292,440,342,0,HC); c('mbath',368,342,440,364,0,HC); c('bath2',567,292,631,364,0,HC); c('bath2',631,328,667,364,0,HC); c('wc',618,379,676,413,0,HC)
 c('living',676,146,802,288,0,H); c('living',680,288,802,387,0,H); c('living',802,322,841,387,0,HC); c('balcony',680,53,802,114,0,H); c('out',676,53,680,102,-1,3.2); c('balcony',697.5,114,802,142,0,H)   # solid pipe box in the inner corner, by the living room
-c('kitchen',680,391,773,482,0,HC); c('kitchen',618,417,680,482,0,HC); c('hs',778,404,836,483,0,2.6)
+c('kitchen',680,391,773,482,0,HC); c('kitchen',618,417,680,482,0,HC); c('hs',783.5,404,844,483,0,2.6)
 # openings
-c('corridor',449,246,453,286,0,DH); c('corridor',513,240,554,244,0,DH); c('corridor',566,240,606,244,0,DH); c('corridor',513,288,554,292,0,DH); c('corridor',398,288,438,292,0,DH); c('corridor',595,288,629,292,0,DH)
-c('kitchen',737,387,773,391,0,DH); c('kitchen',683,387,731,391,1.0,DH); c('kitchen',620,413,650,417,0,DH); c('kitchen',773,410,778,438,0,DH)
+c('corridor',487,246,491,286,0,DH); c('corridor',513,240,554,244,0,DH); c('corridor',566,240,606,244,0,DH); c('corridor',513,288,554,292,0,DH); c('corridor',398,288,438,292,0,DH); c('corridor',595,288,629,292,0,DH)
+c('kitchen',737,387,773,391,0,DH); c('kitchen',683,387,731,391,1.0,DH); c('kitchen',620,413,650,417,0,DH); c('kitchen',773,410,783.5,438,0,DH)
 c('balcony',697.5,142,802,146,0,2.42)
-c('master',328,125,449,129,.06,2.5); c('bed2',453,102,558,106,.06,2.5); c('bed3',562,102,671,106,.06,2.5); c('bed4',453,411,562,415,.92,2.5)
+c('master',328,125,445,129,.06,2.5); c('bed2',453,102,558,106,.06,2.5); c('bed3',566,102,671,106,.06,2.5); c('bed4',453,411,562,415,.92,2.5)
 c('mbath',370,364,396,368,1.15,2.15); c('bath2',574,364,602,368,1.15,2.15); c('wc',614,385,618,405,1.6,2.2); c('kitchen',614,420,618,455,.95,2.2)
 def smat(r,ax,s,p):
     x,y=p[0]*S+320,geo.OY[0]-p[1]*S
@@ -31,13 +31,17 @@ def smat(r,ax,s,p):
     if r=='bed4' and ax==0 and s>0: return 'striated'
     return 'linen'
 _l=lambda x,y:np.stack([(x-676)/126,(y-53)/334],-1)
+# the thin partitions between the bedrooms and bedroom 4's front wall, marked yellow on a marked-up sales plan
+HACKW[:]=[('a',('living','bed3')),('b',('bed3','corridor')),('c',('bed2','bed3')),('d',('bed2','corridor')),('e',('bed2','master')),('f',('bed4','corridor'))]
+hack('a','bed3',671,146,676,240,2.7); hack('b','corridor',562,240,671,244,HC); hack('c','bed2',558,160.5,562,240,2.7); hack('d','corridor',453,240,558,244,HC); hack('e','bed2',449,160.5,453,240,2.7); hack('f','corridor',453,288,562,292,HC)
+hack('ab','corridor',671,240,676,244,HC); hack('bcd','corridor',558,240,562,244,HC); hack('de','corridor',449,240,453,244,HC); hack('df','corridor',487,244,491,288,HC)   # corners go once every wall that meets there has gone; the master's door hangs between d and f
 shell(C,smat,{('living','rug_living'):_l,('balcony','rug_living'):_l,('master','rug_master'):lambda x,y:np.stack([(x-328)/121,(y-124)/164],-1)})
-door('corridor',449,246,453,286); door('corridor',513,240,554,244); door('corridor',566,240,606,244); door('corridor',513,288,554,292); door('corridor',398,288,438,292); door('corridor',595,288,629,292)
-door('kitchen',737,387,773,391); door('wc',620,413,650,417,w=1.5); door('kitchen',773,410,778,438)
+door('corridor',487,246,491,286); door('corridor',513,240,554,244); door('corridor',566,240,606,244); door('corridor',513,288,554,292); door('corridor',398,288,438,292); door('corridor',595,288,629,292)
+door('kitchen',737,387,773,391); door('wc',620,413,650,417,w=1.5); door('kitchen',773,410,783.5,438)
 with off(0,12): entrance(387-12-(MDW/2+MDF)*S,hi=False)   # against the south wall of the entrance passage
 # ---------------- windows
-window('master',328,449,126.5,.06,2.5,[370,407],fin='R'); window('bed2',453,558,103.5,.06,2.5,[483,519],fin='R'); window('bed3',562,671,103.5,.06,2.5,[598,634],fin='L'); window('bed4',453,562,413.5,.92,2.5,[488,524],None,-1)
-pel('master',328,449,129,135.5); pel('bed2',453,558,106,112.5); pel('bed3',562,671,106,112.5); pel('bed4',453,562,404.5,411)
+window('master',328,445,126.5,.06,2.5,[370,407],fin='R'); window('bed2',453,558,103.5,.06,2.5,[483,519],fin='R'); window('bed3',566,671,103.5,.06,2.5,[598,634],fin='L'); window('bed4',453,562,413.5,.92,2.5,[488,524],None,-1)
+pel('master',328,445,129,135.5); pel('bed2',453,558,106,112.5); pel('bed3',566,671,106,112.5); pel('bed4',453,562,404.5,411)
 cur('master',329,448.5,132,sd=1); cur('bed2',454,557.5,109,sd=2); cur('bed3',563,670.5,108.5,sd=3); cur('bed4',454,561.5,408,'sheerp',sd=4)
 for r,a,b,y in (('master',382,398,133),('bed2',510,523,110),('bed3',589,599,109.5)): 
     with room(r): curtain(X(a),Y(y),X(b),Y(y),.015,2.6,'sheer',pl=.055,amp=.03,seed=a,col=False)
@@ -115,7 +119,7 @@ with room('kitchen'), off(15,14):
      lathe('p_black',[(0,.9),(.065,.9),(.07,1.0),(.05,1.06),(0,1.08)],22,(X(712),Y(460),0),col=False); lathe('p_white',[(0,.9),(.04,.9),(.045,.98),(.02,1.02),(0,1.03)],18,(X(703),Y(459),0),col=False)
     for x,y in((690,422),(740,410),(740,432),(640,422),(690,395)): spot(x,y,HC,.75,col=(1,.86,.7))
 with off(15,14): wc()
-with off(10,15): hs()
+with off(18,15): hs()
 with off(4,3): bed2()
 with off(7,3): bed3()
 with off(6,10): bed4()
@@ -128,6 +132,6 @@ for r,x0,x1,y,s,z0,z1 in (('m',330,447,135,-1,.05,2.45),('2',455,556,112,-1,.05,
     area(((X(x0)+X(x1))/2,Y(y),(z0+z1)/2),(0,s,0),(1,0,0),(x1-x0)/S,z1-z0,1.,D,True)
 area((X(741),Y(62),1.45),(0,-1,0),(1,0,0),2.85,2.5,1.9,D,True)
 area((X(620.5),Y(437),1.6),(1,0,0),(0,1,0),.85,1.2,.7,D,True); area((X(383),Y(361),1.65),(0,1,0),(1,0,0),.6,1.,.6,D,True); area((X(588),Y(361),1.65),(0,1,0),(1,0,0),.65,1.,.6,D,True); area((X(619),Y(395),1.9),(1,0,0),(0,1,0),.45,.55,.5,D,True)
-RC=dict(master=(328,129,449,288),corridor=(449,244,676,288),bed2=(453,106,558,240),bed3=(562,106,671,240),bed4=(453,292,562,411),mbath=(328,292,440,364),bath2=(567,292,667,364),wc=(618,379,676,413),living=(676,146,841,387),balcony=(680,53,802,146),kitchen=(618,391,773,482),hs=(778,404,836,483))
-PC=dict(living=(744,256),balcony=(756,136),corridor=(560,266),master=(424,240),bed2=(519,175),bed3=(597,203),bed4=(528,315),mbath=(402,332),bath2=(610,342),wc=(641,399),kitchen=(705,438),hs=(800,440))   # where each room's reflections are captured
+RC=dict(master=(328,129,449,288),corridor=(449,244,676,288),bed2=(453,106,558,240),bed3=(562,106,671,240),bed4=(453,292,562,411),mbath=(328,292,440,364),bath2=(567,292,667,364),wc=(618,379,676,413),living=(676,146,841,387),balcony=(680,53,802,146),kitchen=(618,391,773,482),hs=(783.5,404,844,483))
+PC=dict(living=(744,256),balcony=(756,136),corridor=(560,266),master=(424,240),bed2=(519,175),bed3=(597,203),bed4=(528,315),mbath=(402,332),bath2=(610,342),wc=(641,399),kitchen=(705,438),hs=(812,440))   # where each room's reflections are captured
 GRID=(13.4,11.1); SPAN=15.5; START=(756,266)

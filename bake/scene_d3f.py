@@ -32,12 +32,12 @@ BD=14; MD=6      # bedroom 4 is 33 cm longer, the master 14 cm longer than in D1
 C=[]
 c=lambda r,*a:C.append((r,)+a)
 c('out',250,-20,900,49,-1,3.2); c('out',250,-20,655,102,-1,3.2); c('out',250,-20,440,116,-1,3.2); c('out',250,361,440,620,-1,3.2); c('out',440,416,549,620,-1,3.2); c('out',553,361,655,620,-1,3.2); c('out',549,414,683,620,-1,3.2); c('out',683,457,699,620,-1,3.2); c('out',250,-20,320,620,-1,3.2)
-c('master',328,121,440,281,0,2.7); c('corridor',448,240,661,281,0,HC); c('corridor',440,241,448,280,0,DH); c('bed2',448,106,549,235,0,2.7); c('bed3',557,106,657,235,0,2.7); c('bed3',553,158,557,235,0,2.7); c('bed4',448,285,549,412,0,2.7)
+c('master',328,121,440,281,0,2.7); c('corridor',479.5,240,661,281,0,HC); c('master',444,240,475.5,281,0,HC); c('master',440,158,444,281,0,2.7); c('bed2',448,106,549,235,0,2.7); c('bed3',557,106,657,235,0,2.7); c('bed3',553,158,557,235,0,2.7); c('bed4',448,285,549,412,0,2.7)
 c('mbath',328,285,440,335,0,HC); c('mbath',368,335,440,357,0,HC); c('bath2',557,285,621,357,0,HC); c('bath2',621,321,657,357,0,HC)
 c('living',661,136,869,281,0,H); c('living',738,136,869,281,0,H); c('living',760,281,869,397,0,H); c('living',873,337,890,397,0,HC); c('living',869,352,873,397,0,HC)
 c('balcony',667,56,869,108,0,H); c('balcony',683,108,869,132,0,H)
 c('kitchen',663,287,756,409,0,HC); c('kitchen',687,399,763,453,0,HC); c('wc',703,457,759,489,0,HC); c('hs',773,406,827,500,0,2.6)
-c('corridor',438,241,448,280,0,DH); c('corridor',506,235,547,240,0,DH); c('corridor',559,235,599,240,0,DH); c('corridor',506,281,547,285,0,DH); c('corridor',398,281,438,285,0,DH); c('corridor',585,281,619,285,0,DH)
+c('corridor',475.5,241,479.5,280,0,DH); c('corridor',506,235,547,240,0,DH); c('corridor',559,235,599,240,0,DH); c('corridor',506,281,547,285,0,DH); c('corridor',398,281,438,285,0,DH); c('corridor',585,281,619,285,0,DH)
 c('kitchen',696,281,732,287,0,DH); c('kitchen',739,281,760,287,1.0,DH); c('kitchen',756,287,760,336,1.0,DH); c('kitchen',729,453,759,457,0,DH); c('kitchen',763,416,773,443,0,DH)
 c('balcony',683,132,869,136,0,2.42); c('balcony',667,49,869,56,0,2.6); c('balcony',655,49,667,79,0,2.6)
 c('master',328,116,440,121,.06,2.5); c('bed2',448,102,549,106,.06,2.5); c('bed3',557,102,657,106,.06,2.5); c('bed4',448,412,549,416,.92,2.5)
@@ -54,9 +54,13 @@ def smat(r,ax,s,p):
     if r in('hs','balcony','kitchen'): return 'paint'
     if r=='bed4' and ax==0 and s>0: return 'striated'
     return 'linen' if r=='bed4' else 'wallc'
+# the thin partitions between the bedrooms and bedroom 4's front wall: not black ("not to be hacked") on the developer's plan
+HACKW[:]=[('a',('living','bed3')),('b',('bed3','corridor')),('c',('bed2','bed3')),('d',('bed2','corridor')),('e',('bed2','master')),('f',('bed4','corridor'))]
+hack('a','bed3',657,136,661,235,2.7); hack('b','corridor',553,235,657,240,HC); hack('c','bed2',549,158,553,235,2.7); hack('d','corridor',448,235,549,240,HC); hack('e','bed2',444,158,448,235,2.7); hack('f','corridor',448,281,549,285,HC)
+hack('ab','corridor',657,235,661,240,HC); hack('bcd','corridor',549,235,553,240,HC); hack('de','corridor',444,235,448,240,HC); hack('df','corridor',475.5,240,479.5,281,HC)   # corners go once every wall that meets there has gone; the master's door hangs between d and f
 shell(C,smat,{('living','rug_c2p'):lambda x,y:np.stack([(x-752)/114,(y-140)/126],-1),('master','rug_c2m'):lambda x,y:np.stack([(x-328)/100,(y-121)/100],-1)})
 # ---------------- doors
-door('corridor',440,240.5,448,280.5); door('corridor',506,235,547,240); door('corridor',559,235,599,240); door('corridor',506,281,547,285); door('corridor',398,281,438,285); door('corridor',585,281,619,285)
+door('corridor',475.5,240.5,479.5,280.5); door('corridor',506,235,547,240); door('corridor',559,235,599,240); door('corridor',506,281,547,285); door('corridor',398,281,438,285); door('corridor',585,281,619,285)
 door('kitchen',696,281,732,287); door('kitchen',729,453,759,457,w=1.5); door('kitchen',763,416,773,443)
 with off(49,24): entrance()
 # ---------------- windows

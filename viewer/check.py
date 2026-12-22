@@ -10,7 +10,7 @@
 import sys,os,asyncio,http.server,threading,functools,argparse,subprocess,io,contextlib
 HERE=os.path.dirname(os.path.abspath(__file__)); BAKE=os.path.join(HERE,'..','bake'); PUB=os.path.join(HERE,'pub')
 SHOTS=os.environ.get('SHOTS')   # a folder to keep pictures of the layouts with walls out
-HACK={'c1':'abcde','c2p':'abcde','c4s':'abcdef','d2f':'abcdef','d4p':'abcdef'}   # units with hackable walls
+HACK={'c1':'abcde','c2p':'abcde','c4s':'abcdef','d2f':'abcdef','d4p':'abcdef','d3f':'abcdef','c3s':'abcdef','d1':'abcdef','e1':'abcdefgh'}   # units with hackable walls
 ALL=['c1','c2p','c3s','c4s','d1','d2f','d3f','d4p','e1']
 
 def walls():   # runs in its own process per unit: importing the scene builds it

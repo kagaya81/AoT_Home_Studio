@@ -84,9 +84,9 @@ c('out',625,374,736.6,494,-1,3.2); c('out',736.6,376,850,520,-1,3.2); c('out',85
 HN=2.6
 c('balcony',392,43,606,103,0,H); c('balcony',392,103,587,128,0,H); c('balcony',392,128,587,133,0,2.42); c('balcony',392,38,606,43,0,H)   # open to the floor: a glass railing, not a parapet
 c('living',392,133,623,294,0,H); c('dry',392,294,527,391,0,HN); c('dry',370,330,392,391,0,HN)
-c('corridor',623,246,963,290,0,HC); c('corridor',689,242,730,246,0,DH); c('corridor',746.6,242,786.6,246,0,DH); c('corridor',858,242,898,246,0,DH); c('corridor',963,252,967,288,0,DH)
+c('corridor',623,246,925,290,0,HC); c('master',929,246,967,290,0,HC); c('corridor',689,242,730,246,0,DH); c('corridor',746.6,242,786.6,246,0,DH); c('corridor',858,242,898,246,0,DH); c('corridor',925,248,929,288,0,DH)
 c('corridor',670,290,704,294,0,DH); c('corridor',858,290,898,294,0,DH); c('master',972,289,1012,294,0,DH); c('jmaster',845.6,298,854,331,0,DH)
-c('bed5',627,108,732,242,0,2.7); c('bed3',740.6,108,845.6,242,0,2.7); c('bed4',854,120,958,242,0,2.7); c('master',967,120,1084,289,0,2.7)
+c('bed5',627,108,732,242,0,2.7); c('bed3',740.6,108,845.6,242,0,2.7); c('bed4',854,120,958,242,0,2.7); c('master',967,120,1084,289,0,2.7); c('master',962,162.5,967,246,0,2.7); c('bed5',732,162.5,736.4,242,0,2.7); c('bed4',849.8,162.5,854,242,0,2.7)   # past the columns the partitions are 100 mm
 c('bed5',627,104,732,108,.06,2.5); c('bed3',740.6,104,845.6,108,.06,2.5); c('bed4',854,116,958,120,.06,2.5); c('master',967,116,1084,120,.06,2.5)
 c('jmaster',854,294,958,427,0,2.7); c('jmaster',854,427,958,431,.06,2.5); c('jbath',740.6,294,845.6,368,0,HC); c('jbath',807,368,833,372,1.15,2.15)
 c('mbath',967,294,1084,343,0,HC); c('mbath',967,343,1043,365,0,HC); c('mbath',1014,365,1040,369,1.15,2.15)
@@ -107,9 +107,13 @@ def smat(r,ax,s,p):
     if r=='jmaster': return 'ribw'
     if r in('bed3','master'): return 'linen'
     return 'wallc'
+# the thin partitions between the bedrooms and the junior master's front wall, marked yellow on a marked-up sales plan
+HACKW[:]=[('a',('living','bed5')),('b',('bed5','corridor')),('c',('bed5','bed3')),('d',('bed3','corridor')),('e',('bed3','bed4')),('f',('bed4','corridor')),('g',('bed4','master')),('h',('jmaster','corridor'))]
+hack('a','bed5',623,133,627,242,2.7); hack('b','corridor',627,242,736.4,246,HC); hack('c','bed5',736.4,162.5,740.6,242,2.7); hack('d','corridor',740.6,242,845.6,246,HC); hack('e','bed3',845.6,162.5,849.8,242,2.7); hack('f','corridor',849.8,242,958,246,HC); hack('g','bed4',958,162.5,962,242,2.7); hack('h','corridor',854,290,958,294,HC)
+hack('ab','corridor',623,242,627,246,HC); hack('bcd','corridor',736.4,242,740.6,246,HC); hack('def','corridor',845.6,242,849.8,246,HC); hack('fg','corridor',958,242,962,246,HC); hack('fh','corridor',925,246,929,290,HC)   # corners go once every wall that meets there has gone; the master's door hangs between f and h
 shell(C,smat,{('living','rug_c4l'):lambda x,y:np.stack([(x-400)/100,(y-145)/96],-1),('master','rug_master'):lambda x,y:np.stack([(1084-x)/117,(y-116)/173],-1)})
 # ---------------- doors, entrance
-door('corridor',689,242,730,246); door('corridor',746.6,242,786.6,246); door('corridor',858,242,898,246); door('corridor',963,252,967,288); door('corridor',670,290,704,294); door('corridor',858,290,898,294)
+door('corridor',689,242,730,246); door('corridor',746.6,242,786.6,246); door('corridor',858,242,898,246); door('corridor',925,248,929,288); door('corridor',670,290,704,294); door('corridor',858,290,898,294)
 door('master',972,289,1012,294); door('jmaster',845.6,298,854,331); door('kitchen',535,405,545,440,m=('white','white')); door('wc',592,450,615,454,w=1.5)
 with room('dry'):  # front door on the west wall of the entrance nook
     main_door('dry',370,361,1,'dark','pull',hi=True)
