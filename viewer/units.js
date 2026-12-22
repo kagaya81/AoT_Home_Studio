@@ -37,6 +37,7 @@ export const UNITS = {
   },
 
   c3s: {
+    layout: { tv: [668, 204, 270], dining: [740, 330, 0], sofa: [2.15, 2.1, 2.05, 2.0] },   // narrow living room: lounge by the balcony, dining at the kitchen end, path clear on the east side
     name: 'Type C3S', beds: 'Three bedrooms and a study', area: '86 sqm / 926 sqft', oy: 490, view: '318 18 510 472', centre: [6.0, .4, -5.6], far: 17, start: 'living',
     spots: { living: ['Living', 762, 268, 695, 163, -.08], tv: ['TV wall', 705, 181, 786, 180, -.05], dining: ['Dining', 705, 305, 785, 290, -.15], balcony: ['Balcony', 727, 110, 727, 40, -.15], entry: ['Entrance', 799, 345, 705, 255, -.06], kitchen: ['Kitchen', 690, 400, 690, 470, -.25], hs: ['Store', 622, 392, 622, 330, -.1], wc: ['WC', 603, 437, 603, 470, -.4], corridor: ['Corridor', 655, 268, 455, 268, -.04], master: ['Master bedroom', 434, 262, 340, 180, -.1], bed4: ['Bedroom 2', 535, 228, 474, 135, -.08], bed3: ['Bedroom 3', 580, 228, 645, 135, -.08], study: ['Study', 485, 300, 458, 340, -.1], bath2: ['Bath 2', 541, 300, 560, 390, -.25], mbath: ['Master bath', 420, 300, 380, 350, -.25] },
     plan: { living: 'M668 123H786V310H809V378H668Z', balcony: 'M668 31H786V119H668Z', corridor: 'M450 246H668V291H450Z', master: 'M328 133H446V291H328Z', bed4: 'M450 106H555V242H450Z', bed3: 'M559 106H664V242H559Z', study: 'M450 295H515V374H450Z', mbath: 'M328 295H440V367H368V345H328Z', bath2: 'M519 295H583V404H537V366H519Z', hs: 'M596 295H655V378H596Z', kitchen: 'M594 382H749V472H625V441H594Z', wc: 'M563 445H621V479H563Z' },
