@@ -411,7 +411,7 @@ with room('kitchen'):
 with room('balcony'):
     for x in(393.8,481.2): B('winf',x-1,132.6,x+1,137.6,0,2.42,.003)
     B('winf',393,132.6,482,137.6,2.34,2.42,.003); B('blackm',393,132.8,482,137.4,0,.012,.002,col=False); slider(394.8,480.2,132.6,137.6,3)
-    B('glass',391,39.4,509,39.7,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('blackm',391,38.7,509,40.3,1.0,1.045,.004); B('white',391,37.5,509,42,0,.09,.003)
+    B('railg',391,39.4,509,39.7,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('railk',391,38.7,509,40.3,1.0,1.045,.004); B('white',391,37.5,509,42,0,.09,.003)
     side_rail(509,39.7,92,-1)   # east side open down to the wall above the pipe box; west side is solid wall
     curtain(X(392),Y(45.5),X(508.5),Y(45.5),.1,2.72,'sheer',seed=9)
     loose_begin()

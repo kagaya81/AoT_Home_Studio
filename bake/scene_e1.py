@@ -131,7 +131,7 @@ with room('kitchen'):
 with room('balcony'):
     for x in(392.5,586.5): B('winf',x-1,127.6,x+1,133.4,0,2.42,.003)
     B('winf',392,127.6,587,133.4,2.34,2.42,.003); B('blackm',392,127.8,587,133.2,0,.012,.002,col=False); slider(393.5,585.5,127.6,133.4,6)
-    B('glass',392,39.8,606,40.2,.08,1.0,0,skip='-x+x-z+z-y'); B('blackm',392,39.2,606,40.8,1.0,1.045,.004); B('white',392,37.5,606,42,0,.09,.003)
+    B('railg',392,39.8,606,40.2,.08,1.0,0,skip='-x+x-z+z-y'); B('railk',392,39.2,606,40.8,1.0,1.045,.004); B('white',392,37.5,606,42,0,.09,.003)
     side_rail(606,40.2,74,-1)   # east side open down to the wall above the pipe box; west side is solid wall
 # ---------------- balcony: C4S oak shelves, bar table, stool, lantern and timber planter
 with room('balcony'), loose():

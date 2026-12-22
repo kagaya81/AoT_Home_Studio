@@ -79,7 +79,7 @@ export function initStudio(ctx) {
   const START = (() => { const s = U.spots.entry || U.spots[U.start]; return ctx.PX(s[1], s[2]); })();
 
   // ---------- state, history, storage
-  const KEY = 'aot-studio:' + uid;
+  const KEY = 'aot-studio:' + uid + (ctx.variant ? ':' + ctx.variant : '');   // each orientation and PES keeps its own design
   let st = { v: 1, items: [], paint: {}, floor: '#ffffff' }, sel = null, past = [], future = [], seq = 1, ver = 0;
   const HEX = /^#[0-9a-f]{6}$/i, load = o => ({ v: 1, items: o.items.filter(ok).slice(0, 400).map(clean).filter((i, k, L) => L.findIndex(j => j.id === i.id) === k), paint: Object.fromEntries(Object.entries(o.paint && typeof o.paint === 'object' ? o.paint : {}).filter(([k, v]) => AREAS[k] && HEX.test(v))), floor: HEX.test(o.floor) ? o.floor : '#ffffff' });
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && Array.isArray(o.items)) st = load(o); } catch { }
