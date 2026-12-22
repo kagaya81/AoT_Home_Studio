@@ -154,7 +154,14 @@ with room('corridor'):
 # ---------------- kitchen: library quartz peninsula open to the dining side, C4S greige cabinets
 with room('kitchen'):
     W=(1,.86,.7)
-    peninsula(497,278,597,302,sink=(512,535),front='-y',waterfall='-x',base='kcab')
+    peninsula(500.5,278,597,302,sink=(512,535),front='-y',waterfall='-x',base='kcab')
+    # low wall with fixed glass above, along the corridor side and round the corner to a post at the living side, as the plan shows
+    for x0,y0,x1,y1 in((497,273.5,545,277),(497,277,500.5,302)): B('wallw',x0,y0,x1,y1,0,1.05,.003)
+    B('wallw',497,302,501,306,0,HC,.003)
+    for x0,y0,x1,y1 in((497,274.6,545,275.9),(497.6,275.9,498.9,302)):
+        B('winf',x0,y0,x1,y1,1.05,1.09,.002); B('winf',x0,y0,x1,y1,HC-.04,HC,.002)
+    B('winf',497,274.4,498.9,276.1,1.05,HC,.002)
+    B('glass',498.9,275.1,545,275.4,1.09,HC-.04,0,skip='-x+x-z+z',col=False); B('glass',498.1,276.1,498.4,302,1.09,HC-.04,0,skip='-y+y-z+z',col=False)
     B('kcab',572.5,302,597,347,.1,.86,.002); B('dark',573,302,597,346.5,0,.1,.002); B('quartzW',571.5,302,597,347.5,.86,.9,.003)
     B('p_black',575,309,594,338,.9,.907,.003)
     for y,rr in((316,.085),(331,.1)):
