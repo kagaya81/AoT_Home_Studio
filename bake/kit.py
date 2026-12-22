@@ -60,7 +60,7 @@ def area(c,n,u,su,sv,w,col=(1,.76,.52),day=False):
     if dropping(): return
     LIGHTS.append(dict(t='area',p=wp(c),n=wd(n),u=wd(u),su=su,sv=sv,w=w,c=col,day=day))
 H=2.8; HC=2.4; DH=2.14   # ceiling heights: living, dropped, door head
-DOORS=[]; WARDS=[]       # for the planning studio: door openings and wardrobe fronts, world metres (x, y)
+DOORS=[]; WARDS=[]; ACS=[]       # for the planning studio: door openings and wardrobe fronts, world metres (x, y)
 def _rect(x0,y0,x1,y1):
     q=np.array([wp((X(a),Y(b),0))[:2] for a,b in((x0,y0),(x1,y0),(x1,y1),(x0,y1))]); return [round(float(v),3) for v in (*q.min(0),*q.max(0))]
 def shell(C,smat,uvs):
@@ -207,8 +207,10 @@ def rs(x0,x1,z): slab('walnut',rrect(X(x0),Y(468),X(x1),Y(451),.19,7),z,z+.035,.
 @fixed
 def ac(r,x0,y0,x1,y1,z=2.44,face='+x'):
     with room(r):
+        ACS.append([len(PATCH),0,z])   # patch range, so the unit can be pushed back onto its wall after the scene is built
         box('white',X(x0),Y(y0),z,X(x1),Y(y1),z+.27,.03,k=4,col=False); a={'+x':(x1-2.5,y0+1,x1+.1,y1-1),'-x':(x0-.1,y0+1,x0+2.5,y1-1),'-y':(x0+1,min(y0,y1)-.1,x1-1,min(y0,y1)+2.5),'+y':(x0+1,max(y0,y1)-2.5,x1-1,max(y0,y1)+.1)}[face]
         B('p_black',*a,z-.002,z+.022,.002,col=False); B('p_grey',*a,z+.03,z+.034,.001,col=False)
+        ACS[-1][1]=len(PATCH)
 @fixed
 def toilet(x,y,rz,h=.40,tow=False):
     with xf(T(X(x),Y(y))@Rz(rz)): # faces +y local, wall at y=0
