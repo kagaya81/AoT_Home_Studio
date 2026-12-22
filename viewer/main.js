@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { texture, uv, attribute, vec3, vec4, float, color, uniform, normalWorld, positionWorld, positionViewDirection, normalView, cameraPosition, reflect, normalize, mix, pow, smoothstep, luminance, sin, fwidth, abs, max, min, clamp, atan, acos, positionLocal, pass, pmremTexture, reflector, roughness, getParallaxCorrectNormal, cross, dot, materialColor, faceDirection, reflectVector } from 'three/tsl';
-import { mrt, output, screenUV, screenSize, perspectiveDepthToViewZ, cameraNear, cameraFar, select, vec2, Fn } from 'three/tsl';
+import { mrt, output, screenUV, screenSize, perspectiveDepthToViewZ, cameraNear, cameraFar, vec2, Fn } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { UNITS } from './units.js';
-import { initStudio } from './studio.js';
+import { initStudio, unpackDesign } from './studio.js';
 
 const $ = s => document.querySelector(s), LMMAX = 8, Q = new URLSearchParams(location.search);
 // lighting: the ray-traced light map when the unit file says it matches the geometry (lm.py sets lit after a bake; export.py clears it),
@@ -127,22 +127,24 @@ async function main(uid) {
   }
 
   // ---------- post
-  const post = new THREE.RenderPipeline(renderer); const sp = pass(scene, cam, { samples: 4 }); sp.setMRT(mrt({ output, nrm: vec4(normalView, 1) }));
-  const sc = sp.getTextureNode('output'), bl = bloom(sc, .07, .4, 1.6);
-  // sketch view: a dark line wherever the surface turns (normals) or steps in depth (inverse depth is flat across any plane, so floors seen at a low angle stay clean)
-  const SK = uniform(0), SKW = uniform(1), nT = sp.getTextureNode('nrm'), dT = sp.getTextureNode('depth');
-  const sketchEdge = Fn(() => {
-    const t = vec2(SKW).div(screenSize), u0 = screenUV, n0 = nT.sample(u0).xyz, w = q => float(1).div(perspectiveDepthToViewZ(dT.sample(q).x, cameraNear, cameraFar).negate().max(1e-3));
-    const w0 = w(u0), e = float(0).toVar();
-    for (const o of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
-      const d = t.mul(vec2(o[0], o[1])), ua = u0.add(d), ub = u0.sub(d);
-      e.assign(max(e, smoothstep(.12, .3, float(1).sub(dot(n0, nT.sample(ua).xyz)))));
-      e.assign(max(e, smoothstep(.04, .12, abs(w(ua).add(w(ub)).sub(w0.mul(2))).div(w0))));
-    }
-    return e;
-  });
-  { const c = sc.rgb.add(bl.rgb).max(0), l = luminance(c), s = mix(vec3(l), c, 1.16).max(0), g = pow(s.div(.2), vec3(1.17)).mul(.2);
-    const k = select(SK.greaterThan(.5), sketchEdge(), float(0)); post.outputNode = vec4(mix(g, vec3(.004, .004, .005), k.mul(.9)), 1); }
+  // two versions of the same picture: the plain one, and the sketch one, which also needs each pixel's normal and depth. The sketch one is built the first time it is switched on
+  const grade = sc => { const c = sc.rgb.add(bloom(sc, .07, .4, 1.6).rgb).max(0), l = luminance(c), s = mix(vec3(l), c, 1.16).max(0); return pow(s.div(.2), vec3(1.17)).mul(.2); };
+  const post = new THREE.RenderPipeline(renderer); post.outputNode = vec4(grade(pass(scene, cam, { samples: 4 }).getTextureNode()), 1);
+  const SKW = uniform(1); let sketch = false, sketchPost = null;
+  function makeSketch() { // a dark line wherever the surface turns (normals) or steps in depth (inverse depth is flat across any plane, so floors seen at a low angle stay clean)
+    const sp = pass(scene, cam, { samples: 4 }); sp.setMRT(mrt({ output, nrm: vec4(normalView, 1) })); const nT = sp.getTextureNode('nrm'), dT = sp.getTextureNode('depth');
+    const edge = Fn(() => {
+      const t = vec2(SKW).div(screenSize), u0 = screenUV, n0 = nT.sample(u0).xyz, w = q => float(1).div(perspectiveDepthToViewZ(dT.sample(q).x, cameraNear, cameraFar).negate().max(1e-3));
+      const w0 = w(u0), e = float(0).toVar();
+      for (const o of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+        const d = t.mul(vec2(o[0], o[1])), ua = u0.add(d), ub = u0.sub(d);
+        e.assign(max(e, smoothstep(.12, .3, float(1).sub(dot(n0, nT.sample(ua).xyz)))));
+        e.assign(max(e, smoothstep(.04, .12, abs(w(ua).add(w(ub)).sub(w0.mul(2))).div(w0))));
+      }
+      return e;
+    });
+    const o = new THREE.RenderPipeline(renderer); o.outputNode = vec4(mix(grade(sp.getTextureNode('output')), vec3(.004, .004, .005), edge().mul(.9)), 1); return o;   // mixed in linear light, where .004 shows as near-black
+  }
 
   // ---------- navigation grids
   const G = meta.nav, unb = s => { const b = atob(s), o = new Uint8Array(G.w * G.h); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i >> 3) >> (7 - (i & 7)) & 1; return o; }, nav = unb(G.b), open = unb(G.wall);
@@ -194,8 +196,8 @@ async function main(uid) {
   function setMode(m) { S.mode = m; $('#doll').setAttribute('aria-pressed', m === 'doll'); document.body.classList.toggle('doll', m === 'doll'); sky.visible = m !== 'doll'; scene.background.set(m === 'doll' ? 0x1f2326 : 0xdfe8ee); ring.visible = false; S.path = null; for (const q of meshes) if (q.userData.def.sheer) q.visible = m !== 'doll'; size(); S.dirty = 3; }
   $('#doll').onclick = () => setMode(S.mode === 'doll' ? 'walk' : 'doll');
   // sketch view toggle, remembered between visits
-  const setSketch = on => { SK.value = on ? 1 : 0; SKW.value = Math.max(1, Math.round(renderer.getPixelRatio() * .75)); $('#sketch').setAttribute('aria-pressed', on); try { localStorage.setItem('aot-sketch', on ? '1' : ''); } catch { } S.dirty = 3; };
-  $('#sketch').onclick = () => setSketch(SK.value < .5); try { if (localStorage.getItem('aot-sketch')) setSketch(true); } catch { }
+  const setSketch = on => { sketch = on; if (on) sketchPost ||= makeSketch(); $('#sketch').setAttribute('aria-pressed', on); try { localStorage.setItem('aot-sketch', on ? '1' : ''); } catch { } S.dirty = 3; };
+  $('#sketch').onclick = () => setSketch(!sketch); try { if (localStorage.getItem('aot-sketch')) setSketch(true); } catch { }
   $('#full').onclick = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch?.(() => { $('#full').hidden = true; }); };
 
   // ---------- plan
@@ -232,21 +234,22 @@ async function main(uid) {
     else { cam.position.set(S.x, EYE, S.z); cam.rotation.set(S.pitch, S.yaw, 0, 'YXZ'); const n = inR(S.x, S.z); if (n !== cur || !place.did) { cur = n; place.did = true; $('#room').textContent = RN[n]; for (const p of pl.querySelectorAll('path[data-r]')) p.classList.toggle('on', p.dataset.r === n); for (const b of nav_.children) { const on = b.dataset.go === n; b.setAttribute('aria-current', on); if (on) b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); } } }
     cam.updateMatrixWorld(); me.setAttribute('transform', `translate(${S.x * PPM + 320} ${U.oy + S.z * PPM}) rotate(${-S.yaw * 180 / Math.PI})`);
   }
-  function frame() { place(); pickMirrors(); post.render(); }
+  function frame() { place(); pickMirrors(); if (sketch) { SKW.value = Math.max(1, Math.round(renderer.getPixelRatio() * .75)); sketchPost.render(); } else post.render(); }
   function loop() {
     const now = performance.now(), dt = Math.min(.05, (now - last) / 1000), raw = now - last; last = now; step(dt); if (S.dirty > 0) { S.dirty--; frame(); if (S.run && raw < 400) { acc += raw; if (++cnt === 24) { const a = acc / cnt; if (a > 30 && dpr > .6) { dpr = Math.max(.6, dpr * .85); size(); } else if (a < 13 && dpr < maxD) { dpr = Math.min(maxD, dpr * 1.1); size(); } acc = cnt = 0; } } S.run = true; } else S.run = false;
   }
   // ---------- start
   ui.msg.textContent = 'Polishing surfaces'; await tick();
-  const [, at] = parse(); go(at in SPOTS ? at : U.start, false); size(); place(); addEventListener('hashchange', () => { const [u, r] = parse(); if (u !== uid) location.reload(); else if (r) go(r); });
+  const [, at] = parse(); go(at in SPOTS ? at : U.start, false); size(); place(); addEventListener('hashchange', () => { const [u, r] = parse(); if (u !== uid || (sharedData() && sharedData() !== data)) location.reload(); else if (r) go(r); });
   // the PES options need unit files exported with the railing as its own material
-  const vs = $('#variant'), canPes = meta.parts.some(p => p.m === 'railg'); for (const o of vs.options) if (o.value.includes('p')) o.hidden = o.disabled = !canPes; vs.value = VAR; vs.onchange = () => { const q = new URLSearchParams(location.search); if (vs.value) q.set('v', vs.value); else q.delete('v'); location.search = q.toString(); };
+  const vs = $('#variant'), canPes = meta.parts.some(p => p.m === 'railg'); for (const o of vs.options) if (o.value.includes('p')) o.hidden = o.disabled = !canPes; vs.value = VAR; vs.onchange = () => { const q = new URLSearchParams(location.search); if (vs.value) q.set('v', vs.value); else q.delete('v'); if (sharedData()) history.replaceState(null, '', location.pathname + location.search + '#' + uid); location.search = q.toString(); };
   $('#units').onclick = () => { try { history.pushState(null, '', location.pathname + location.search); } catch { } location.reload(); };
   addEventListener('popstate', () => { if (!parse()[0]) location.reload(); });
   const look = (px, pz, x, z, y) => { const c = nearest(px, pz, .5); if (c < 0) return; const p = centre(c); S.x = p.x; S.z = p.z; S.yaw = aim(p.x, p.z, x, z); S.pitch = -Math.atan2(EYE - y, Math.hypot(x - p.x, z - p.z)); S.path = null; setMode('walk'); };
-  const studio = meta.studio ? initStudio({ uid, variant: VAR, mirror: MIR, U, meta, scene, probeT, RN, el, S, cam, nav, open, PX, size, look, paint, paintBase: PAINT, floor: floorTone, room: () => cur, dirty: () => { S.dirty = 3; } }) : null; $('#design').hidden = !studio;
+  const data = sharedData(), shared = data ? await unpackDesign(data) : null;
+  const studio = meta.studio ? initStudio({ shared, badLink: !!data && !shared, uid, variant: VAR, mirror: MIR, U, meta, scene, probeT, RN, el, S, cam, nav, open, PX, size, look, paint, paintBase: PAINT, floor: floorTone, room: () => cur, dirty: () => { S.dirty = 3; } }) : null; $('#design').hidden = !studio;
   if ((Q.has('design') || wantDesign) && studio) studio.setDesign(true);
-  window.__t = { studio, RT: THREE.RenderTarget, S, go, frame, doll, setMode, cam, renderer, mirrors, pickMirrors, size, post, scene, meshes, route, nearest, cell, ok };
+  window.__t = { get sketch() { return { on: sketch, built: !!sketchPost }; }, setSketch, studio, RT: THREE.RenderTarget, S, go, frame, doll, setMode, cam, renderer, mirrors, pickMirrors, size, post, scene, meshes, route, nearest, cell, ok };
   if (Q.has('still')) { frame(); } else { frame(); renderer.setAnimationLoop(loop); }
   ui.bar.style.width = '100%'; $('#load').classList.add('done'); setTimeout(() => { $('#load').hidden = true; }, 700); document.body.classList.add('ready'); window.__ready = performance.now() - T1;
 }
@@ -262,7 +265,9 @@ function mirrorMeta(meta, W) {
 }
 
 // ---------- start: pick a unit, or open the one named in the address (#d3f, #d3f-kitchen)
-function parse() { const h = location.hash.slice(1).toLowerCase(), i = h.indexOf('-'), u = i < 0 ? h : h.slice(0, i); return u in UNITS ? [u, i < 0 ? '' : h.slice(i + 1)] : [null, '']; }
+// #unit, #unit-room, or #unit~design for a shared design (the design is packed into the link itself)
+const sharedData = () => { const h = location.hash, i = h.indexOf('~'); return i < 0 ? '' : h.slice(i + 1); };
+function parse() { const h = location.hash.slice(1).split('~')[0].toLowerCase(), i = h.indexOf('-'), u = i < 0 ? h : h.slice(0, i); return u in UNITS ? [u, i < 0 ? '' : h.slice(i + 1)] : [null, '']; }
 function open(id) { $('#pick').hidden = true; main(id).catch(fail); }
 let wantDesign = false;
 for (const b of document.querySelectorAll('[data-unit]')) b.onclick = () => { wantDesign = !!b.dataset.design; try { history.pushState(null, '', '#' + b.dataset.unit); } catch { } open(b.dataset.unit); };

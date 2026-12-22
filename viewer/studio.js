@@ -72,6 +72,23 @@ export function parseSize(text) {
   return o;
 }
 
+// ---------- a whole design packed into a link: short rows, compressed, in the part of the address that browsers never send to the server
+const b64 = u => { let t = ''; for (const c of u) t += String.fromCharCode(c); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const flow = async (u, T) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(T)).arrayBuffer());
+const KEYS = ['type', 'model', 'shape', 'name', 'w', 'd', 'h', 'x', 'z', 'rot', 'lift', 'color', 'price', 'url'], MM = new Set(['w', 'd', 'h', 'x', 'z', 'lift']);
+export async function packDesign(st) {
+  const raw = new TextEncoder().encode(JSON.stringify([1, st.items.map(i => KEYS.map(k => MM.has(k) ? Math.round(i[k] * 1000) : k === 'rot' ? Math.round(i.rot * 10) / 10 : i[k] || (i[k] === 0 ? 0 : ''))), st.paint, st.floor]));
+  return typeof CompressionStream === 'undefined' ? 'j' + b64(raw) : 'z' + b64(await flow(raw, new CompressionStream('deflate-raw')));
+}
+export async function unpackDesign(s) { // null when the link is damaged; the studio still cleans every value it reads from here
+  try {
+    if (s.length > 60000) return null; const u = un64(s.slice(1)), raw = s[0] === 'z' ? await flow(u, new DecompressionStream('deflate-raw')) : u, [v, rows, paint, floor] = JSON.parse(new TextDecoder().decode(raw));
+    if (v !== 1 || !Array.isArray(rows)) return null;
+    return { v: 1, items: rows.map((r, n) => ({ id: 'i' + (n + 1), ...Object.fromEntries(KEYS.map((k, c) => [k, MM.has(k) ? r[c] / 1000 : r[c]])) })), paint, floor };
+  } catch { return null; }
+}
+
 export function initStudio(ctx) {
   const { uid, U, meta, scene, probeT, RN, el, S } = ctx, $ = s => document.querySelector(s);
   const A = meta.studio, G = meta.nav, W = G.w, H = G.h, CS = G.cs;
@@ -93,10 +110,12 @@ export function initStudio(ctx) {
   let st = { v: 1, items: [], paint: {}, floor: '#ffffff' }, sel = null, past = [], future = [], seq = 1, ver = 0;
   const HEX = /^#[0-9a-f]{6}$/i, load = o => ({ v: 1, items: o.items.filter(ok).slice(0, 400).map(clean).filter((i, k, L) => L.findIndex(j => j.id === i.id) === k), paint: Object.fromEntries(Object.entries(o.paint && typeof o.paint === 'object' ? o.paint : {}).filter(([k, v]) => AREAS[k] && HEX.test(v))), floor: HEX.test(o.floor) ? o.floor : '#ffffff' });
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && Array.isArray(o.items)) st = load(o); } catch { }
+  // a design opened from a link is shown without touching the visitor's own; it is saved straight away only if they have none for this unit
+  let mine = null; if (ctx.shared) { const own = st; st = load(ctx.shared); if (own.items.length || Object.keys(own.paint).length) mine = own; }
   for (const i of st.items) seq = Math.max(seq, +String(i.id).replace(/\D/g, '') + 1 || seq);
   function ok(i) { return i && Number.isFinite(+i.x) && Number.isFinite(+i.z) && +i.w > 0 && +i.d > 0 && +i.h >= 0; }
   function clean(i) { const id = String(i.id || '').replace(/[^\w-]/g, '').slice(0, 24); return { id: id || 'i' + seq++, type: String(i.type || 'box').slice(0, 24), model: /^[\w-]{1,32}$/.test(i.model) ? i.model : null, shape: SHAPES[i.shape] || ['sectional', 'stool', 'bench', 'bunk', 'crib', 'office'].includes(i.shape) ? i.shape : BYTYPE[i.type]?.[7] || 'box', name: String(i.name || 'Item').slice(0, 80), w: +i.w, d: +i.d, h: +i.h, x: +i.x, z: +i.z, rot: norm(+i.rot || 0), lift: Math.max(0, +i.lift || 0), color: /^#[0-9a-f]{6}$/i.test(i.color) ? i.color : '#bbb2a4', price: i.price === '' || i.price == null || !Number.isFinite(+i.price) ? null : +i.price, url: safeURL(i.url || '') }; }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { } };
+  const save = () => { if (mine) return; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { } };
   const snap = () => { past.push(JSON.stringify(st)); if (past.length > 80) past.shift(); future = []; };
   function commit() { ver++; save(); refresh(); }
   function undo() { if (!past.length) return; future.push(JSON.stringify(st)); st = JSON.parse(past.pop()); if (!item(sel)) sel = null; ver++; save(); applyFinishes(); refresh(); }
@@ -699,14 +718,16 @@ export function initStudio(ctx) {
     $('#slist').innerHTML = `<div class="sum"><div><b>${st.items.length}</b>pieces</div><div><b>S$${total.toLocaleString('en-SG', { maximumFractionDigits: 0 })}</b>${known.length < st.items.length ? `known prices (${known.length} of ${st.items.length})` : 'total'}</div></div>
       ${Object.entries(by).map(([r, L]) => `<h4>${esc(r === 'other' ? 'Not in a room' : name(r))}</h4>${L.map(i => { const f = check(i, true); return `<button class="li ${f.level}${i.id === sel ? ' on' : ''}" data-sel="${i.id}"><i style="background:${i.color}"></i><span>${esc(i.name)}<small>${cm(i.w)} × ${cm(i.d)} × ${cm(i.h)} cm${f.level !== 'good' ? ' · ' + f.title : ''}</small></span><em>${i.price != null ? 'S$' + i.price.toLocaleString('en-SG') : ''}</em></button>`; }).join('')}`).join('') || '<p class="note">Nothing placed yet. Add pieces from the Add tab, or start from a suggested layout.</p>'}
       <div class="btns"><button id="lstart">Suggested layout</button><button id="lcopy"${st.items.length ? '' : ' disabled'}>Copy list</button><button id="lcsv"${st.items.length ? '' : ' disabled'}>Download CSV</button></div>
+      <div class="btns"><button id="lshare" class="main"${st.items.length ? '' : ' disabled'}>Share link</button></div>
       <div class="btns"><button id="lexp"${st.items.length ? '' : ' disabled'}>Export design</button><button id="limp">Import design</button><button id="lclr" class="danger"${st.items.length ? '' : ' disabled'}>Remove all</button></div>
-      <p class="note">Your design is saved in this browser only. Export it to keep a copy or share it.</p>`;
+      <p class="note">Your design is saved in this browser only. A share link holds a copy of it as it is now, prices and product links included; later changes need a new link.</p>`;
     const L = $('#slist');
     L.onclick = e => { const b = e.target.closest('[data-sel]'); if (b) select(b.dataset.sel); };
     $('#lstart').onclick = starter; $('#lclr').onclick = () => { if (confirm('Remove all placed furniture from this unit?')) { snap(); st.items = []; sel = null; commit(); } };
     const rows = () => [['Room', 'Item', 'Width cm', 'Depth cm', 'Height cm', 'Price S$', 'Link'], ...st.items.map(i => [name(roomAt(i.x, i.z) || ''), i.name, cm(i.w), cm(i.d), cm(i.h), i.price ?? '', i.url])];
     $('#lcopy').onclick = () => navigator.clipboard?.writeText(rows().map(r => r.join('\t')).join('\n')).then(() => { $('#stip').textContent = 'Shopping list copied.'; });
     $('#lcsv').onclick = () => download(`${uid}-shopping-list.csv`, rows().map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n'), 'text/csv');
+    $('#lshare').onclick = share;
     $('#lexp').onclick = () => download(`${uid}-design.json`, JSON.stringify({ unit: uid, ...st }, null, 1), 'application/json');
     $('#limp').onclick = () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = async () => { try { const o = JSON.parse(await f.files[0].text()); if (!Array.isArray(o.items)) throw 0; if (o.unit && o.unit !== uid && !confirm(`This design was made for ${o.unit.toUpperCase()}. Load it into ${uid.toUpperCase()} anyway?`)) return; snap(); st = load(o); sel = null; applyFinishes(); commit(); } catch { alert('That file is not a design exported from this studio.'); } }; f.click(); };
   }
@@ -773,6 +794,24 @@ export function initStudio(ctx) {
     sel = null; commit(); setTab('list'); refresh(); $('#stip').textContent = `Placed ${st.items.length - n0} pieces where they fit. Move or swap anything; Undo takes the whole layout away.`;
   }
 
+  async function share() {
+    const url = `${location.origin}${location.pathname}${ctx.variant ? '?v=' + ctx.variant : ''}#${uid}~${await packDesign(st)}`, tip = t => { $('#stip').textContent = t; };
+    if (matchMedia('(pointer:coarse)').matches && navigator.share) { try { await navigator.share({ title: `${U.name} design`, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); tip('Link copied. Anyone who opens it sees this design.'); $('#lshare') && ($('#lshare').textContent = 'Link copied'); setTimeout(() => { if ($('#lshare')) $('#lshare').textContent = 'Share link'; }, 2500); } catch { prompt('Copy this link:', url); }
+  }
+  // the bar shown while someone else's design is open
+  function leaveShared(keep) {
+    if (keep) { mine = null; save(); } else { st = mine; mine = null; past = []; future = []; sel = null; applyFinishes(); commit(); }
+    history.replaceState(null, '', location.pathname + location.search + '#' + uid); $('#shared').hidden = true; refresh();
+  }
+  if (ctx.shared || ctx.badLink) {
+    $('#shared span').textContent = ctx.badLink ? 'This shared link is incomplete, so the design could not be opened.' : `Shared design, ${st.items.length} pieces. ${mine ? 'Your own design is untouched.' : 'Saved as yours to change.'}`;
+    $('#skeep').hidden = $('#smine').hidden = !mine; $('#sclose').hidden = !!mine; $('#shared').hidden = false;
+    $('#skeep').onclick = () => { if (confirm('Replace your own design for this unit with the shared one?')) leaveShared(true); }; $('#smine').onclick = () => leaveShared(false);
+    $('#sclose').onclick = () => { $('#shared').hidden = true; }; if (ctx.shared && !mine) save();
+    if (!mine) history.replaceState(null, '', location.pathname + location.search + '#' + uid);
+  }
+
   function renderFinishes() {
     const rooms = Object.keys(AREAS).filter(r => DRY.has(r) && ctx.paint[r]), r = rooms.includes(target) ? target : rooms[0];
     $('#sfin').innerHTML = `<h4>Wall paint</h4><label>Room<select id="froom">${rooms.map(k => `<option value="${k}"${k === r ? ' selected' : ''}>${esc(name(k))}</option>`).join('')}</select></label>
@@ -832,5 +871,5 @@ export function initStudio(ctx) {
   $('#design').onclick = () => setDesign(!design);
   addEventListener('resize', () => { if (design && vb) { const r = svg.getBoundingClientRect(), k = vb[2] / (svg._w || r.width); svg._w = r.width; setVB([vb[0], vb[1], r.width * k, r.height * k]); } });
   setTarget('living'); applyFinishes(); renderCat(); setTab('add'); refresh();
-  return { setDesign, get items() { return st.items; }, check, bestSpot, add: (t, r) => add(fromCat(t), r), select, state: () => st };
+  return { setDesign, share: () => packDesign(st), get items() { return st.items; }, check, bestSpot, add: (t, r) => add(fromCat(t), r), select, state: () => st };
 }

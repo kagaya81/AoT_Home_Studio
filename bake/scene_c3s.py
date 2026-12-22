@@ -51,12 +51,12 @@ C=[]
 c=lambda r,*a:C.append((r,)+a)
 c('out',300,-20,324,520,-1,3.2); c('out',300,-20,446,129,-1,3.2); c('out',446,-20,668,102,-1,3.2); c('out',664,-20,900,29,-1,3.2)
 c('out',790,29,900,306,-1,3.2); c('out',813,306,900,382,-1,3.2); c('out',753,382,900,476,-1,3.2); c('out',625,476,900,520,-1,3.2); c('out',500,483,625,520,-1,3.2)
-c('out',480,408,559,483,-1,3.2); c('out',446,378,535,408,-1,3.2); c('out',300,371,446,520,-1,3.2)
+c('out',480,408,559,483,-1,3.2); c('out',446,378,515,408,-1,3.2); c('out',300,371,446,520,-1,3.2)
 c('master',328,133,446,291,0,2.7); c('bed4',450,106,555,242,0,2.7); c('bed3',559,106,664,242,0,2.7)
 c('corridor',450,246,668,291,0,HC); c('living',668,123,786,378,0,H); c('living',786,310,809,378,0,HC)
 c('balcony',668,31,786,94,0,H); c('balcony',686.5,94,786,119,0,H); c('balcony',686.5,119,786,123,0,2.42); c('balcony',668,29,786,31,0,H)
 # solid pipe box in the inner corner by bedroom 3 (the balcony steps round it); the front is open to the floor for the glass railing
-c('mbath',328,295,440,345,0,HC); c('mbath',368,345,440,367,0,HC); c('study',450,295,515,374,0,HC); c('bath2',519,295,583,366,0,HC); c('bath2',537,366,583,404,0,HC); c('hs',596,295,655,378,0,2.6)
+c('mbath',328,295,440,345,0,HC); c('mbath',368,345,440,367,0,HC); c('study',450,295,515,374,0,HC); c('bath2',519,295,583,366,0,HC); c('bath2',519,366,558,404,0,HC); c('hs',596,295,655,378,0,2.6)
 c('kitchen',594,382,749,441,0,HC); c('kitchen',625,441,749,472,0,HC); c('wc',563,445,621,479,0,HC)
 c('corridor',446,248.5,450,288.5,0,DH); c('corridor',512,242,553,246,0,DH); c('corridor',561,242,601,246,0,DH); c('master',398,291,438,295,0,DH)
 c('corridor',466,291,500,295,0,DH); c('corridor',523,291,559,295,0,DH); c('hs',607,378,636,382,0,DH); c('kitchen',678,378,717,382,0,DH); c('wc',590,441,616,445,0,DH)
@@ -177,8 +177,8 @@ with room('study'), off(1,8), loose():
 with room('bath2'), off(-8,3):
     vanity(527.2,292,546,326,'W','bath2'); B('cabup',527.2,292,535.4,326,1.3,2.15,.002); B('mirror',535.5,292,535.8,326,1.3,2.15,0,skip='-x-y+y-z+z',col=False)
     B('stone',582,330,590,362,0,1.02,.002); B('quartz_top',581.4,330,590,362,1.02,1.04,.003); toilet(582,346,90)
-    B('glass',545,367.8,590,368.1,.02,2.1,0,skip='-x+x-z+z',col=False); B('chrome',544.6,367.4,545.4,368.5,0,2.1,.001); shower(560,400.8,0)
-    for x,y in((555,310),(555,345),(560,385)): spot(x,y,HC,1.3)
+    B('glass',527,367.8,566,368.1,.02,2.1,0,skip='-x+x-z+z',col=False); B('chrome',526.6,367.4,527.4,368.5,0,2.1,.001); shower(546,400.8,0)   # shower in the west recess, services shaft on its east, as on the sales plan
+    for x,y in((555,310),(555,345),(546,385)): spot(x,y,HC,1.3)
 # ---------------- kitchen: south counter with hob and sink, oak uppers, fridge and washer on the east wall
 with room('kitchen'):
     W=(1,.86,.7)

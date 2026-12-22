@@ -89,6 +89,15 @@ Set `UNIT` to `c1`, `c2p`, `c3s`, `c4s`, `d1`, `d2f`, `d3f`, `d4p` or `e1`, then
 
 The full bake takes 10 to 15 minutes per unit on four CPU cores.
 
+### Checks
+
+One command runs every automatic check on the built viewer: wardrobes and air-cons against their walls, the suggested layout of each unit in Standard and Mirror, the phone toolbar, Sketch and share links. It exits with 1 if anything fails.
+
+    cd ../viewer && npm run build && python check.py
+    python check.py c1 --only layout    # part of it
+
+Set `CHROME` to a Chromium or Chrome program if Playwright has no browser of its own.
+
 ### Home page pictures
 
 After changing or baking a unit, remake its picture from the built viewer (set `CHROME` if Playwright has no browser of its own):
