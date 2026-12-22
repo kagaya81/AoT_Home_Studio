@@ -266,8 +266,12 @@ async function main(uid) {
   $('#units').onclick = () => { try { history.pushState(null, '', location.pathname + location.search); } catch { } location.reload(); };
   addEventListener('popstate', () => { if (!parse()[0]) location.reload(); });
   const look = (px, pz, x, z, y) => { const c = nearest(px, pz, .5); if (c < 0) return; const p = centre(c); S.x = p.x; S.z = p.z; S.yaw = aim(p.x, p.z, x, z); S.pitch = -Math.atan2(EYE - y, Math.hypot(x - p.x, z - p.z)); S.path = null; setMode('walk'); };
-  const studio = meta.studio ? initStudio({ hack: HK, setWalls, relight: () => { if (!LIVE) location.reload(); }, shared, badLink: !!data && !shared, uid, variant: VAR, mirror: MIR, U, meta, scene, probeT, RN, el, S, cam, nav, open, PX, size, look, paint, paintBase: PAINT, floor: floorTone, room: () => cur, dirty: () => { S.dirty = 3; } }) : null; $('#design').hidden = !studio;
-  if ((Q.has('design') || wantDesign) && studio) studio.setDesign(true);
+  const studio = meta.studio ? initStudio({ hack: HK, setWalls, relight: () => { if (LIVE) return; try { sessionStorage.setItem('aot-back', JSON.stringify([uid, S.x, S.z, S.yaw, S.pitch])); } catch { } location.reload(); }, shared, badLink: !!data && !shared, uid, variant: VAR, mirror: MIR, U, meta, scene, probeT, RN, el, S, cam, nav, open, PX, size, look, paint, paintBase: PAINT, floor: floorTone, room: () => cur, dirty: () => { S.dirty = 3; } }) : null; $('#design').hidden = !studio;
+  // back from relight's reload: same spot, still on the Walls tab
+  let back = null; try { back = JSON.parse(sessionStorage.getItem('aot-back')); sessionStorage.removeItem('aot-back'); } catch { } if (!back || back[0] !== uid) back = null;
+  if (back) { [, S.x, S.z, S.yaw, S.pitch] = back; place(); }
+  if ((Q.has('design') || wantDesign || back) && studio) studio.setDesign(true);
+  if (back && studio) document.querySelector('[data-tab=wall]').click();
   window.__t = { setWalls, nav, get sketch() { return { on: sketch, built: !!sketchPost }; }, setSketch, studio, RT: THREE.RenderTarget, S, go, frame, doll, setMode, cam, renderer, mirrors, pickMirrors, size, post, scene, meshes, route, nearest, cell, ok };
   if (Q.has('still')) { frame(); } else { frame(); renderer.setAnimationLoop(loop); }
   ui.bar.style.width = '100%'; $('#load').classList.add('done'); setTimeout(() => { $('#load').hidden = true; }, 700); document.body.classList.add('ready'); window.__ready = performance.now() - T1;

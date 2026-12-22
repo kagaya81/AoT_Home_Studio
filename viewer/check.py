@@ -96,7 +96,7 @@ async def share(P,u):
     errs+=q.errs; await own.close(); return f'{len(code)} characters',bad+errs[:3]
 
 async def hacks(P,u,combos):   # walls taken out: walkable floor, undo, saving, links, and the suggested layout with each set of walls gone
-    pg=await P.open('still=1&dpr=.25&design=1',u); bad=[]; W='JSON.stringify(__t.studio.state().walls)'
+    pg=await P.open('still=1&dpr=.25&design=1&live=1',u); bad=[]; W='JSON.stringify(__t.studio.state().walls)'
     if combos=='basics':
         if not await pg.evaluate("(()=>{const a=__t.nav.slice();__t.setWalls(['a']);__t.setWalls([]);return a.every((v,i)=>v===__t.nav[i])})()"): bad.append('the walkable floor differs after a wall is put back')
         ids=await pg.evaluate("[...document.querySelectorAll('[data-tab=wall]')].map(b=>b.click())&&[...document.querySelectorAll('[data-wall]')].map(b=>b.dataset.wall)"); n0=await pg.evaluate('__t.nav.reduce((a,b)=>a+b)')
@@ -118,6 +118,18 @@ async def hacks(P,u,combos):   # walls taken out: walkable floor, undo, saving, 
         if not any(n.startswith('Dining table') for n,_,_ in r): bad.append(f'{c} out: no dining table')
         if SHOTS: await pg.evaluate("document.querySelector('[data-tab=wall]').click()"); await pg.screenshot(path=f'{SHOTS}/{u}_{c}.png')
     await pg.context.close(); return 'pieces with walls out: '+', '.join(out),bad+pg.errs[:3]
+
+async def relight(P,u):   # a baked unit: its light map no longer fits once a wall goes, so the page reloads itself with live lighting
+    pg=await P.open('still=1&dpr=.25',u); L="document.querySelector('#load p').textContent"; bad=[]
+    if 'ray tracing' not in await pg.evaluate(L): await pg.context.close(); return 'not baked, nothing to switch',pg.errs[:3]
+    await pg.evaluate("document.querySelector('#design').click();document.querySelector('[data-tab=wall]').click()"); at=await pg.evaluate('[__t.S.x,__t.S.z]')
+    async with pg.expect_navigation(timeout=60000): await pg.evaluate("setTimeout(()=>document.querySelector('[data-wall]').click())")
+    await pg.wait_for_function('window.__ready',timeout=120000)
+    if len(await pg.evaluate('__t.studio.state().walls'))!=1: bad.append('the wall is back after the reload')
+    if 'lit live' not in await pg.evaluate(L): bad.append('still lit by the light map with a wall out')
+    if not await pg.evaluate("!!document.querySelector('[data-wall]')?.offsetWidth"): bad.append('Design mode does not come back on the Walls tab')
+    if max(abs(a-b) for a,b in zip(at,await pg.evaluate('[__t.S.x,__t.S.z]')))>.5: bad.append('the visitor is moved elsewhere')
+    await pg.context.close(); return 'switches to live lighting',bad+pg.errs[:3]
 
 async def main(units,only):
     from playwright.async_api import async_playwright
@@ -142,7 +154,7 @@ async def main(units,only):
         if only in(None,'app'): J+=[run(f'app {f.__name__} {units[0]}',functools.partial(f,P,units[0])) for f in(share,sketch,phone)]
         if only in(None,'hack'):
             for u in units:
-                if u in HACK: L=list(HACK[u])+[HACK[u]]; J+=[run(f'hack {u} basics',functools.partial(hacks,P,u,'basics')),run(f'hack {u} layouts',functools.partial(hacks,P,u,L[::2])),run(f'hack {u} layouts',functools.partial(hacks,P,u,L[1::2]))]
+                if u in HACK: J+=[run(f'hack {u} relight',functools.partial(relight,P,u))]; L=list(HACK[u])+[HACK[u]]; J+=[run(f'hack {u} basics',functools.partial(hacks,P,u,'basics')),run(f'hack {u} layouts',functools.partial(hacks,P,u,L[::2])),run(f'hack {u} layouts',functools.partial(hacks,P,u,L[1::2]))]
         if only in(None,'walls'): J+=[run(f'walls {u}',functools.partial(wall,u)) for u in units]
         if only in(None,'layout'): J+=[run(f'layout {u} {"mirror" if v=="m" else "standard"}',functools.partial(layout,P,u,v)) for u in units for v in('','m')]
         await asyncio.gather(*J); await b.close()
