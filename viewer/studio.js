@@ -465,7 +465,7 @@ export function initStudio(ctx) {
   const near = (a, step = .1, n = 6) => { const L = []; for (let k = 0; k <= n; k++) for (const s of k ? [1, -1] : [1]) { const c = Math.cos(rad(a.rot)), sn = Math.sin(rad(a.rot)); L.push({ x: a.x + s * k * step * c, z: a.z + s * k * step * sn, rot: a.rot }); } return L; };   // slide along the anchor's own across direction
   const depth = t => (CATI[t] ? fromPiece(t) : fromCat(t)).d;
   const onWall = (t, p) => { const a = anchor(p), d = depth(t); return [.02, .06, .1].flatMap(g => near(rel(a, 0, d / 2 + g), .1, 8)); };   // a few cm off the wall too: the fittings grid is coarse
-  const around = (p) => { const a = anchor(p), L = []; for (const [u, v] of [[0, 0], [.1, 0], [-.1, 0], [0, .1], [0, -.1], [.2, 0], [-.2, 0], [0, .2], [0, -.2], [.2, .2], [-.2, -.2], [.3, 0], [-.3, 0], [0, .3], [0, -.3]]) L.push(rel(a, u, v)); return L; };
+  const around = (p) => { const a = anchor(p), L = []; for (const [u, v] of [[0, 0], [.1, 0], [-.1, 0], [0, .1], [0, -.1], [.2, 0], [-.2, 0], [0, .2], [0, -.2], [.2, .2], [-.2, -.2], [.2, -.2], [-.2, .2], [.3, 0], [-.3, 0], [0, .3], [0, -.3]]) L.push(rel(a, u, v)); return L; };
   // a desk with its chair: find room for both together (the chair in front), then place them
   function deskSet(r, at, did = pick0('desk-walnut', 'desk'), cid = pick0('chair-mustard', 'office'), both = false) {   // both: place nothing unless the chair fits too
     const cd = depth(cid) + .06, d0 = clean({ ...(CATI[did] ? fromPiece(did) : fromCat(did)), id: 'tmp', x: 0, z: 0 }), big = { ...d0, d: d0.d + cd };
