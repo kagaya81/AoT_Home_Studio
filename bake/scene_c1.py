@@ -53,7 +53,8 @@ c=lambda r,*a:C.append((r,)+a)
 c('out',300,-20,900,36,-1,3.2); c('out',486,36,713,88,-1,3.2); c('out',713,36,900,111,-1,3.2); c('out',831,111,900,480,-1,3.2)
 c('out',300,42,362,287,-1,3.2); c('out',300,291,335,480,-1,3.2); c('out',335,361,443,480,-1,3.2); c('out',539,385,601,480,-1,3.2); c('out',601,353,831,480,-1,3.2)
 c('living',366,116,485,232,0,H); c('living',366,232,490,291,0,H); c('living',339,291,497,357,0,H); c('living',447,357,497,385,0,HC)
-c('balcony',366,38,480,87,0,H); c('balcony',366,87,460,112,0,H); c('balcony',371,112,460,116,0,2.42); c('balcony',366,36,480,38,0,H)   # open to the floor: a glass railing, not a parapet
+c('balcony',366,38,480,87,0,H); c('balcony',366,87,460,112,0,H); c('balcony',371,112,460,116,0,2.42); c('balcony',366,36,480,38,0,H); c('out',480,36,486,67,-1,3.2)
+with room('balcony'): side_rail(480,37,67,-1)   # the east side is open (C2P's west side, mirrored); the west side is solid wall   # open to the floor: a glass railing, not a parapet
 c('corridor',490,232,709,273,0,HC)
 c('bed2',490,92,595,227,0,2.7); c('bed3',604,92,709,227,0,2.7); c('bed3',600,150,604,227,0,2.7); c('master',713,115,827,273,0,2.7)
 c('kitchen',497,277,597,347,0,HC); c('kitchen',502,347,597,381,0,HC); c('kitchen',497,273,545,277,0,HC)
