@@ -77,6 +77,10 @@ def smat(r,ax,s,p):
     if r=='master': return 'fab'
     if r in('bed2','bed3'): return 'linen'
     return 'limew'
+# the thin partitions the plan does not mark black ("wall not allowed to be hacked or altered" is solid black in its legend)
+HACKW[:]=[('a',('living','bed2')),('b',('bed2','corridor')),('c',('bed2','bed3')),('d',('bed3','corridor')),('e',('bed3','master'))]
+hack('a','bed2',485,116,490,227,2.7); hack('b','corridor',490,227,595,232,HC); hack('c','bed2',595,150,600,227,2.7); hack('d','corridor',600,227,709,232,HC); hack('e','bed3',709,150,713,227,2.7)
+hack('ab','corridor',485,227,490,232,HC); hack('bcd','corridor',595,227,600,232,HC); hack('de','corridor',709,227,713,232,HC); hack('de','corridor',709,232,713,273,HC)   # corners go once every wall that meets there has gone
 shell(C,smat,{('living','rug_c4l'):lambda x,y:np.stack([(x-380)/98,(y-121)/93],-1),('master','rug_c4m'):lambda x,y:np.stack([(x-713)/114,(y-115)/158],-1)})
 # ---------------- doors, entrance
 door('corridor',550,227,591,232); door('corridor',606,227,646,232); door('corridor',709,232.5,713,272.5); door('master',725,273,761,278); door('corridor',645,273,679,277)

@@ -89,6 +89,15 @@ Set `UNIT` to `c1`, `c2p`, `c3s`, `c4s`, `d1`, `d2f`, `d3f`, `d4p` or `e1`, then
 
 The full bake takes 10 to 15 minutes per unit on four CPU cores.
 
+### Hackable walls
+
+A unit offers a Walls tab in Design mode once its scene file lists its hackable walls, before `shell(...)` (see `bake/scene_c1.py`):
+
+- `HACKW`: each wall's letter and the two rooms it parts.
+- `hack(letters, room, x0, y0, x1, y1, height)`: the solid box in plan pixels, the room its floor joins and the ceiling height there. A corner where walls meet lists all their letters and goes once they have all gone.
+
+Doors, wardrobes and air-cons on a wall are found and tied to it by `scene.py`. Export the unit, then add it to `HACK` in `viewer/check.py`. A design with a wall removed is always lit live, because a light map only fits the walls it was baked with.
+
 ### Checks
 
 One command runs every automatic check on the built viewer: wardrobes and air-cons against their walls, the suggested layout of each unit in Standard and Mirror, the phone toolbar, Sketch and share links. It exits with 1 if anything fails.

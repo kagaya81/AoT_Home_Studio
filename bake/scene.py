@@ -80,6 +80,35 @@ def _snap_acs():
         for p in L: p['P'][...,0]+=dx*d; p['P'][...,1]+=dy*d
         print(f'air-con at {x0:.2f},{y0:.2f} moved {d*100:.1f} cm back ({back})')
 _snap_acs()
+# doors, wardrobes and air-cons that stand in or against a hackable wall go with it
+WARDC=[()]*len(WARDS); DOORC=[()]*len(DOORS); ACC=[()]*len(ACS)
+def _tag_hacks():
+    import numpy as np
+    R=[(h[0],X(h[2]),Y(h[5]),X(h[4]),Y(h[3])) for h in HACK]; bb=lambda p:(p['P'][...,0].min(),p['P'][...,1].min(),p['P'][...,0].max(),p['P'][...,1].max())
+    ov=lambda a,b,e=0:(min(a[2],b[2])-max(a[0],b[0])+e,min(a[3],b[3])-max(a[1],b[1])+e)
+    inside=lambda p,q,e:(lambda a:a[0]>=q[0]-e and a[1]>=q[1]-e and a[2]<=q[2]+e and a[3]<=q[3]+e)(bb(p))
+    free=lambda p:'shell' not in p and 'st' not in p
+    for i,d in enumerate(DOORS):
+        for ids,*r in R:
+            if min(ov(d,r))>.02: DOORC[i]=ids
+        if DOORC[i]:
+            for p in PATCH:
+                if free(p) and inside(p,d,.04): p['st']=DOORC[i]
+    def behind(q,n):   # the wall a box backs onto: a thin strip behind it against the hackable walls
+        x0,y0,x1,y1=q; t=.05; b=(x0,y0-t,x1,y0) if n[1]>.5 else (x0,y1,x1,y1+t) if n[1]<-.5 else (x0-t,y0,x0,y1) if n[0]>.5 else (x1,y0,x1+t,y1)
+        L=[(min(o),max(o),ids) for ids,*r in R for o in [ov(b,r)] if min(o)>.004]; return max(L,key=lambda v:v[1])[2] if L else ()
+    for i,w in enumerate(WARDS):
+        WARDC[i]=behind(w[:4],w[4:6])
+        if WARDC[i]:
+            for p in PATCH:
+                if free(p) and inside(p,w,.03): p['st']=WARDC[i]
+    for i,(a,b,z) in enumerate(ACS):
+        if b<=a: continue
+        f=lambda m:(lambda Q:(Q[:,0].min(),Q[:,1].min(),Q[:,0].max(),Q[:,1].max()))(np.vstack([p['P'].reshape(-1,3) for p in PATCH[a:b] if p['mat']==m])); q,g=f('white'),f('p_black')
+        k=int(np.argmax([q[0]-g[0],q[1]-g[1],g[2]-q[2],g[3]-q[3]])); ACC[i]=behind(q,[(-1,0),(0,-1),(1,0),(0,1)][k])
+        if ACC[i]:
+            for p in PATCH[a:b]: p['st']=ACC[i]
+if HACK: _tag_hacks()
 OUT=f'../viewer/pub/{UNIT}/'; os.makedirs(OUT,exist_ok=True)
 if __name__=='__main__':
     print(len(PATCH),sum((p['P'].shape[0]-1)*(p['P'].shape[1]-1)*2 for p in PATCH),'tris'); A=0

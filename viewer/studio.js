@@ -78,14 +78,14 @@ const un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')),
 const flow = async (u, T) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(T)).arrayBuffer());
 const KEYS = ['type', 'model', 'shape', 'name', 'w', 'd', 'h', 'x', 'z', 'rot', 'lift', 'color', 'price', 'url'], MM = new Set(['w', 'd', 'h', 'x', 'z', 'lift']);
 export async function packDesign(st) {
-  const raw = new TextEncoder().encode(JSON.stringify([1, st.items.map(i => KEYS.map(k => MM.has(k) ? Math.round(i[k] * 1000) : k === 'rot' ? Math.round(i.rot * 10) / 10 : i[k] || (i[k] === 0 ? 0 : ''))), st.paint, st.floor]));
+  const raw = new TextEncoder().encode(JSON.stringify([1, st.items.map(i => KEYS.map(k => MM.has(k) ? Math.round(i[k] * 1000) : k === 'rot' ? Math.round(i.rot * 10) / 10 : i[k] || (i[k] === 0 ? 0 : ''))), st.paint, st.floor, ...(st.walls.length ? [st.walls] : [])]));
   return typeof CompressionStream === 'undefined' ? 'j' + b64(raw) : 'z' + b64(await flow(raw, new CompressionStream('deflate-raw')));
 }
 export async function unpackDesign(s) { // null when the link is damaged; the studio still cleans every value it reads from here
   try {
-    if (s.length > 60000) return null; const u = un64(s.slice(1)), raw = s[0] === 'z' ? await flow(u, new DecompressionStream('deflate-raw')) : u, [v, rows, paint, floor] = JSON.parse(new TextDecoder().decode(raw));
+    if (s.length > 60000) return null; const u = un64(s.slice(1)), raw = s[0] === 'z' ? await flow(u, new DecompressionStream('deflate-raw')) : u, [v, rows, paint, floor, walls] = JSON.parse(new TextDecoder().decode(raw));
     if (v !== 1 || !Array.isArray(rows)) return null;
-    return { v: 1, items: rows.map((r, n) => ({ id: 'i' + (n + 1), ...Object.fromEntries(KEYS.map((k, c) => [k, MM.has(k) ? r[c] / 1000 : r[c]])) })), paint, floor };
+    return { v: 1, items: rows.map((r, n) => ({ id: 'i' + (n + 1), ...Object.fromEntries(KEYS.map((k, c) => [k, MM.has(k) ? r[c] / 1000 : r[c]])) })), paint, floor, walls };
   } catch { return null; }
 }
 
@@ -101,17 +101,18 @@ export function initStudio(ctx) {
   const roomAt = (x, z) => { for (const [k, L] of Object.entries(AREAS)) for (const [a, b, c, d] of L) if (x >= a && x <= c && z >= b && z <= d) return k; return null; };
   const bigRect = r => AREAS[r].reduce((m, q) => (q[2] - q[0]) * (q[3] - q[1]) > (m[2] - m[0]) * (m[3] - m[1]) ? q : m);
   const roomBox = r => { const L = AREAS[r]; return [Math.min(...L.map(q => q[0])), Math.min(...L.map(q => q[1])), Math.max(...L.map(q => q[2])), Math.max(...L.map(q => q[3]))]; };
+  const HK = ctx.hack, HID = new Set(HK ? HK.walls.map(w => w.id) : []), wallName = w => w.rooms.map(r => r === 'corridor' ? 'corridor' : name(r)).join(' and ');
   const DOORS = A.doors.map(([a, b, c, d]) => { const x0 = a, z0 = -d, x1 = c, z1 = -b, along = x1 - x0 > z1 - z0, wd = along ? x1 - x0 : z1 - z0; return { x0, z0, x1, z1, along, wd, zone: along ? [x0, z0 - wd, x1, z1 + wd] : [x0 - wd, z0, x1 + wd, z1] }; });
   const WARDS = A.wards.map(([a, b, c, d, nx, ny]) => { const x0 = a, z0 = -d, x1 = c, z1 = -b, nz = -ny, D = .55; const zone = nx > .5 ? [x1, z0, x1 + D, z1] : nx < -.5 ? [x0 - D, z0, x0, z1] : nz > .5 ? [x0, z1, x1, z1 + D] : [x0, z0 - D, x1, z0]; return { x0, z0, x1, z1, zone }; });
   const START = (() => { const s = U.spots.entry || U.spots[U.start]; return ctx.PX(s[1], s[2]); })();
 
   // ---------- state, history, storage
   const KEY = 'aot-studio:' + uid + (ctx.variant ? ':' + ctx.variant : '');   // each orientation and PES keeps its own design
-  let st = { v: 1, items: [], paint: {}, floor: '#ffffff' }, sel = null, past = [], future = [], seq = 1, ver = 0;
-  const HEX = /^#[0-9a-f]{6}$/i, load = o => ({ v: 1, items: o.items.filter(ok).slice(0, 400).map(clean).filter((i, k, L) => L.findIndex(j => j.id === i.id) === k), paint: Object.fromEntries(Object.entries(o.paint && typeof o.paint === 'object' ? o.paint : {}).filter(([k, v]) => AREAS[k] && HEX.test(v))), floor: HEX.test(o.floor) ? o.floor : '#ffffff' });
+  let st = { v: 1, items: [], paint: {}, floor: '#ffffff', walls: [] }, sel = null, past = [], future = [], seq = 1, ver = 0;
+  const HEX = /^#[0-9a-f]{6}$/i, load = o => ({ v: 1, items: o.items.filter(ok).slice(0, 400).map(clean).filter((i, k, L) => L.findIndex(j => j.id === i.id) === k), paint: Object.fromEntries(Object.entries(o.paint && typeof o.paint === 'object' ? o.paint : {}).filter(([k, v]) => AREAS[k] && HEX.test(v))), floor: HEX.test(o.floor) ? o.floor : '#ffffff', walls: Array.isArray(o.walls) ? [...new Set(o.walls)].filter(w => HID.has(w)).sort() : [] });
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && Array.isArray(o.items)) st = load(o); } catch { }
   // a design opened from a link is shown without touching the visitor's own; it is saved straight away only if they have none for this unit
-  let mine = null; if (ctx.shared) { const own = st; st = load(ctx.shared); if (own.items.length || Object.keys(own.paint).length) mine = own; }
+  let mine = null; if (ctx.shared) { const own = st; st = load(ctx.shared); if (own.items.length || Object.keys(own.paint).length || own.walls.length) mine = own; }
   for (const i of st.items) seq = Math.max(seq, +String(i.id).replace(/\D/g, '') + 1 || seq);
   function ok(i) { return i && Number.isFinite(+i.x) && Number.isFinite(+i.z) && +i.w > 0 && +i.d > 0 && +i.h >= 0; }
   function clean(i) { const id = String(i.id || '').replace(/[^\w-]/g, '').slice(0, 24); return { id: id || 'i' + seq++, type: String(i.type || 'box').slice(0, 24), model: /^[\w-]{1,32}$/.test(i.model) ? i.model : null, shape: SHAPES[i.shape] || ['sectional', 'stool', 'bench', 'bunk', 'crib', 'office'].includes(i.shape) ? i.shape : BYTYPE[i.type]?.[7] || 'box', name: String(i.name || 'Item').slice(0, 80), w: +i.w, d: +i.d, h: +i.h, x: +i.x, z: +i.z, rot: norm(+i.rot || 0), lift: Math.max(0, +i.lift || 0), color: /^#[0-9a-f]{6}$/i.test(i.color) ? i.color : '#bbb2a4', price: i.price === '' || i.price == null || !Number.isFinite(+i.price) ? null : +i.price, url: safeURL(i.url || '') }; }
@@ -553,14 +554,39 @@ export function initStudio(ctx) {
   }
 
   // ---------- finishes: wall paint per room, floor tone
-  function applyFinishes() { for (const [r, u] of Object.entries(ctx.paint)) u.value.set(st.paint[r] || ctx.paintBase); ctx.floor.value.set(st.floor || '#ffffff'); ctx.dirty(); }
+  // ---------- hackable walls: st.walls lists the ones taken out. Rooms, doors, built-ins and the walkable floor follow
+  const AREAS0 = { ...AREAS }, DOORS0 = DOORS.slice(), WARDS0 = WARDS.slice(); let wallKey = '';
+  function applyWalls() {
+    if (!HK || st.walls.join() === wallKey) return; wallKey = st.walls.join(); const out = ids => ids.length > 0 && ids.every(i => st.walls.includes(i));
+    fix.set(ctx.setWalls(st.walls)); baseNav.set(ctx.nav);
+    for (const r of Object.keys(AREAS)) AREAS[r] = AREAS0[r].concat(HK.cells.filter(c => c.room === r && out(c.ids)).map(({ r: [a, b, c, d] }) => [a, -d, c, -b]));
+    DOORS.splice(0, DOORS.length, ...DOORS0.filter((_, i) => !out(HK.doors[i]))); WARDS.splice(0, WARDS.length, ...WARDS0.filter((_, i) => !out(HK.wards[i])));
+    ver++; gridCache.clear(); reachCache.clear(); drawPlan();
+  }
+  function toggleWall(id) {
+    const w = HK.walls.find(k => k.id === id), off = !st.walls.includes(id); if (!w) return; snap(); const was = st.items.filter(i => check(i, true).level === 'bad').length;
+    st.walls = off ? [...st.walls, id].sort() : st.walls.filter(k => k !== id); applyFinishes(); commit(); if (off && !mine) ctx.relight();
+    const bad = st.items.filter(i => check(i, true).level === 'bad').length - was, with_ = takes(w);
+    $('#stip').textContent = off ? `Wall between ${wallName(w)} removed${with_ ? `, with its ${with_}` : ''}.` : `Wall between ${wallName(w)} is back.${bad > 0 ? ` ${bad} piece${bad > 1 ? 's are' : ' is'} now in the way.` : ''}`;
+  }
+  const takes = w => { const L = [w.door && 'door', w.ward && 'wardrobe', w.ac && 'air-con'].filter(Boolean); return L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L.at(-1) : L[0] || ''; };
+  function renderWalls() {
+    $('#swall').innerHTML = `<h4>Walls you could hack</h4><p class="note">Tap a wall here or on the plan to take it out or put it back.</p>${HK.walls.map(w => { const off = st.walls.includes(w.id), t = takes(w), [a, b, c, d] = w.r; return `<button class="li wl" data-wall="${w.id}" aria-pressed="${off}"><span>${esc(wallName(w))}<small>${Math.max(c - a, d - b).toFixed(1)} m long${t ? `. Its ${t} ${off ? 'went' : 'would go'} with it` : ''}</small></span><em>${off ? 'Removed' : 'Standing'}</em></button>`; }).join('')}
+      <div class="btns"><button id="wback"${st.walls.length ? '' : ' disabled'}>Put all walls back</button></div>
+      <p class="note">These are the walls the developer's plan does not mark as "not allowed to be hacked or altered". The thicker part by the windows is structural and always stays.</p><p class="note">For planning only. Hacking needs approval and a licensed contractor, and a wall may hide wiring or pipes. Check with the building's management first.</p>`;
+    $('#swall').onclick = e => { const b = e.target.closest('[data-wall]'); if (b) toggleWall(b.dataset.wall); };
+    $('#wback').onclick = () => { snap(); st.walls = []; applyFinishes(); commit(); $('#stip').textContent = 'All walls are back.'; };
+  }
+  function drawWalls() { $('#swalls').innerHTML = HK && tab === 'wall' ? HK.walls.map(w => { const [a, b, c, d] = w.r, off = st.walls.includes(w.id); return `<g class="hw${off ? ' off' : ''}" data-w="${w.id}"><rect class="hit" x="${a - .15}" y="${-d - .15}" width="${c - a + .3}" height="${d - b + .3}"/><rect class="hb" x="${a}" y="${-d}" width="${c - a}" height="${d - b}"/></g>`; }).join('') : ''; }
+
+  function applyFinishes() { applyWalls(); for (const [r, u] of Object.entries(ctx.paint)) u.value.set(st.paint[r] || ctx.paintBase); ctx.floor.value.set(st.floor || '#ffffff'); ctx.dirty(); }
 
   // ---------- UI shell
   const root = document.createElement('div'); root.id = 'studio'; root.innerHTML = `
   <section id="splan" aria-label="Floor plan editor"><div class="pbar"><b>Plan</b><span id="sroom"></span><span class="sp"></span>
     <button id="sundo" title="Undo (Ctrl+Z)">Undo</button><button id="sredo" title="Redo (Ctrl+Y)">Redo</button><button id="smeasure" aria-pressed="false" title="Show clear floor widths under the pointer">Measure</button><button id="sfit" title="Fit the whole plan">Fit</button></div>
-    <svg id="ssvg" tabindex="0"><g id="sbg"></g><g id="sitems"></g><g id="sover"></g></svg><p id="stip"></p></section>
-  <aside id="spanel"><nav class="tabs" role="tablist"><button data-tab="add" role="tab">Add</button><button data-tab="item" role="tab">Item</button><button data-tab="list" role="tab">List</button><button data-tab="finish" role="tab">Finishes</button><button id="sflip" class="narrow" aria-pressed="false">Plan</button></nav>
+    <svg id="ssvg" tabindex="0"><g id="sbg"></g><g id="sitems"></g><g id="swalls"></g><g id="sover"></g></svg><p id="stip"></p></section>
+  <aside id="spanel"><nav class="tabs" role="tablist"><button data-tab="add" role="tab">Add</button><button data-tab="item" role="tab">Item</button><button data-tab="list" role="tab">List</button><button data-tab="finish" role="tab">Finishes</button>${HK ? '<button data-tab="wall" role="tab">Walls</button>' : ''}<button id="sflip" class="narrow" aria-pressed="false">Plan</button></nav>
     <div data-pane="add"><div id="sempty"><p class="note">The unit is empty. Start from a furnished layout you can move and swap, or pick pieces one by one below.</p><button class="main" id="astart">Suggest a layout for the whole unit</button></div><input id="sq" type="search" placeholder="Search furniture" aria-label="Search furniture"><p class="note">Sizes are W × D × H in cm. Choose one to place it in <b id="sinto">the living room</b>, then drag it on the plan.</p><div id="scat"></div>
       <details id="scustom"><summary>Add your own piece</summary><label>Paste the product's size details<textarea id="cpaste" rows="3" placeholder="e.g. W210 x D88 x H83 cm, or Width 160 cm Depth 75 cm Height 74 cm"></textarea></label><button id="cparse" class="ghost">Read sizes</button><p id="cmsg" class="note"></p>
         <label>Name<input id="cname" placeholder="e.g. Linen 3-seater sofa"></label><label>Shape<select id="cshape">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
@@ -569,13 +595,14 @@ export function initStudio(ctx) {
     <div data-pane="item"><div id="sinsp"></div></div>
     <div data-pane="list"><div id="slist"></div></div>
     <div data-pane="finish"><div id="sfin"></div></div>
+    <div data-pane="wall"><div id="swall"></div></div>
   </aside>`;
   document.body.append(root);
   const svg = $('#ssvg'), bg = $('#sbg'), lay = $('#sitems'), over = $('#sover'), NS = 'http://www.w3.org/2000/svg';
   let design = false, tab = 'add', vb = null, measure = false, target = 'living';
 
   // static plan: floor, walls, fittings, doors, wardrobe fronts, room labels
-  {
+  function drawPlan() {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), im = g.createImageData(W, H), near = new Uint8Array(W * H), R = 7;
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (inside[j * W + i]) for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) { const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < W && b < H) near[b * W + a] = 1; }
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const c = j * W + i, o = ((H - 1 - j) * W + i) * 4; const v = inside[c] ? (fix[c] ? [196, 184, 168, 255] : [249, 246, 240, 255]) : near[c] ? [74, 66, 60, 255] : [0, 0, 0, 0]; im.data.set(v, o); }
@@ -586,6 +613,7 @@ export function initStudio(ctx) {
     for (const r of Object.keys(AREAS)) { const [a, b, c, d] = bigRect(r), sz = (c - a > .9 && d - b > .9) ? `<tspan x="${(a + c) / 2}" dy=".2">${(c - a).toFixed(2)} × ${(d - b).toFixed(2)} m</tspan>` : ''; s += `<text class="rl" x="${(a + c) / 2}" y="${(b + d) / 2 - (sz ? .08 : 0)}">${esc(name(r))}${sz}</text>`; }
     bg.innerHTML = s;
   }
+  drawPlan();
   const full = (() => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const L of Object.values(AREAS)) for (const [a, b, c, d] of L) { x0 = Math.min(x0, a); z0 = Math.min(z0, b); x1 = Math.max(x1, c); z1 = Math.max(z1, d); } return [x0 - .5, z0 - .5, x1 - x0 + 1, z1 - z0 + 1]; })();
   const setVB = v => { vb = v; svg.setAttribute('viewBox', v.join(' ')); };
   function fitView() { const r = svg.getBoundingClientRect(); if (!r.width) return; const [x, z, w, h] = full, k = Math.max(w / r.width, h / r.height); setVB([x + w / 2 - r.width * k / 2, z + h / 2 - r.height * k / 2, r.width * k, r.height * k]); }
@@ -621,7 +649,7 @@ export function initStudio(ctx) {
     if (e.button > 0) return; svg.setPointerCapture(e.pointerId); const [x, z] = toPlan(e), g = e.target.closest('.it'), rotH = e.target.classList.contains('rot');
     if (rotH && sel) { snap(); drag = { kind: 'rot', id: sel }; return; }
     if (g) { const i = item(g.dataset.id); select(i.id); snap(); drag = { kind: 'move', id: i.id, dx: i.x - x, dz: i.z - z, moved: false }; return; }
-    drag = { kind: 'pan', x: e.clientX, y: e.clientY, vb: vb.slice(), moved: false }; const r = roomAt(x, z); if (r) setTarget(r);
+    drag = { kind: 'pan', wall: e.target.closest('.hw')?.dataset.w, x: e.clientX, y: e.clientY, vb: vb.slice(), moved: false }; const r = roomAt(x, z); if (r) setTarget(r);
   });
   svg.addEventListener('pointermove', e => {
     const [x, z] = toPlan(e);
@@ -632,7 +660,7 @@ export function initStudio(ctx) {
     else { drag.moved = true; i.x = x + drag.dx; i.z = z + drag.dz; if (!e.altKey) Object.assign(i, snapWall(i)); }
     keepClear(i, prev); drawItems(); sync3D(); if (measure) showMeasure(x, z);
   });
-  const endDrag = () => { if (!drag) return; const d = drag; drag = null; if (d.kind === 'pan') { if (!d.moved) select(null); return; } if (d.kind === 'move' && !d.moved) { past.pop(); return; } commit(); };
+  const endDrag = () => { if (!drag) return; const d = drag; drag = null; if (d.kind === 'pan') { if (!d.moved) { if (d.wall) toggleWall(d.wall); else select(null); } return; } if (d.kind === 'move' && !d.moved) { past.pop(); return; } commit(); };
   svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
   svg.addEventListener('wheel', e => { e.preventDefault(); const [x, z] = toPlan(e), k = Math.exp(Math.sign(e.deltaY) * .12), w = Math.min(full[2] * 3, Math.max(1, vb[2] * k)), f = w / vb[2]; setVB([x - (x - vb[0]) * f, z - (z - vb[1]) * f, vb[2] * f, vb[3] * f]); }, { passive: false });
   function showMeasure(x, z) {
@@ -741,9 +769,11 @@ export function initStudio(ctx) {
     if (strict) return null; const p = bestSpot(i, r); if (!p || check(p, true).errors.length) return null; Object.assign(i, p); st.items.push(i); return i;
   }
   // a unit's own anchors for the suggested layout (units.js layout), turned into candidate spots near each anchor
-  const LAY = U.layout || {};
+  const LAY0 = U.layout || {};
   const anchor = p => { const [x, z] = ctx.PX(p[0], p[1]); return { x, z, rot: ctx.mirror ? (360 - (p[2] || 0)) % 360 : (p[2] || 0) }; };
   const near = (a, step = .1, n = 6) => { const L = []; for (let k = 0; k <= n; k++) for (const s of k ? [1, -1] : [1]) { const c = Math.cos(rad(a.rot)), sn = Math.sin(rad(a.rot)); L.push({ x: a.x + s * k * step * c, z: a.z + s * k * step * sn, rot: a.rot }); } return L; };   // slide along the anchor's own across direction
+  // an anchor on a wall that has been hacked away is left out, so the piece looks for another wall
+  const backed = p => { const a = anchor(p), q = rel(a, 0, -.06); return solid(q.x, q.z); }, LAY = { ...LAY0, get tv() { return LAY0.tv && backed(LAY0.tv) ? LAY0.tv : null; }, get desk() { return LAY0.desk && backed(LAY0.desk) ? LAY0.desk : null; } };
   const depth = t => (CATI[t] ? fromPiece(t) : fromCat(t)).d;
   const onWall = (t, p) => { const a = anchor(p), d = depth(t); return [.02, .06, .1].flatMap(g => near(rel(a, 0, d / 2 + g), .1, 8)); };   // a few cm off the wall too: the fittings grid is coarse
   const around = (p) => { const a = anchor(p), L = []; for (const [u, v] of [[0, 0], [.1, 0], [-.1, 0], [0, .1], [0, -.1], [.2, 0], [-.2, 0], [0, .2], [0, -.2], [.2, .2], [-.2, -.2], [.2, -.2], [-.2, .2], [.3, 0], [-.3, 0], [0, .3], [0, -.3]]) L.push(rel(a, u, v)); return L; };
@@ -860,7 +890,7 @@ export function initStudio(ctx) {
   $('#astart').onclick = () => starter();
   function refresh() {
     drawItems(); sync3D(); $('#sundo').disabled = !past.length; $('#sredo').disabled = !future.length;
-    if (tab === 'item') renderInspector(); if (tab === 'list') renderList(); if (tab === 'finish') renderFinishes();
+    if (tab === 'item') renderInspector(); if (tab === 'list') renderList(); if (tab === 'finish') renderFinishes(); if (tab === 'wall') renderWalls(); drawWalls();
     $('#dcount').textContent = st.items.length ? st.items.length : ''; $('#sempty').hidden = !!st.items.length;
   }
   function setDesign(on) {

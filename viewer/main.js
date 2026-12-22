@@ -38,7 +38,10 @@ async function main(uid) {
   const aniso = Math.min(8, renderer.getMaxAnisotropy());
 
   const meta = JSON.parse(await (await grab(uid + '/unit.json', 'application/json')).text());
-  LIVE = Q.has('live') || !(meta.lit || Q.has('baked')); if (LIVE) total -= SIZES[uid + '/lm.webp'] || 0;
+  const data = sharedData(), shared = data ? await unpackDesign(data) : null;
+  // a light map only fits the walls it was baked with: a design with a wall removed is lit live
+  const cut = d => !!(meta.hack && d && Array.isArray(d.walls) && d.walls.length), mineCut = () => { try { return cut(JSON.parse(localStorage.getItem('aot-studio:' + uid + (VAR ? ':' + VAR : '')))); } catch { return false; } };
+  LIVE = Q.has('live') || (shared ? cut(shared) : mineCut()) || !(meta.lit || Q.has('baked')); if (LIVE) total -= SIZES[uid + '/lm.webp'] || 0;
   $('#load p').textContent = `${U.beds}, ${U.area}, built to the floor plan and ${LIVE ? 'lit live in your browser' : 'lit by ray tracing'}.`;
   const Wm = meta.nav.w * meta.nav.cs, mx = x => MIR ? Wm - x : x; if (MIR) mirrorMeta(meta, Wm);
   const bitmap = async (u) => createImageBitmap(await grab(u, 'image/webp'), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
@@ -53,6 +56,7 @@ async function main(uid) {
   const cam = new THREE.PerspectiveCamera(66, 1, .03, 140);
 
   // ---------- geometry (source is z-up metres; three is y-up)
+  const HK = meta.hack || null, shows = (p, gone) => (!p.go || p.go.every(i => gone.has(i))) && (!p.st || !p.st.every(i => gone.has(i)));   // pieces tied to hackable walls: go = only once those walls are gone, st = until they are
   const parts = meta.parts.filter(p => !(PES && (p.m === 'railg' || p.m === 'railk'))).map(p => {   // a PES has no balcony railing, only the low kerb
     const s = meta.span / 65535, [lx, ly, lz] = meta.lo; let o = p.o;
     const P = new Uint16Array(bin, o, p.v * 4); o += p.v * 8; const N = new Int8Array(bin, o, p.v * 4); o += p.v * 4; const U = new Float32Array(bin, o, p.v * 2); o += p.v * 8; const L = new Uint16Array(bin, o, p.v * 2); o += p.v * 4;
@@ -102,7 +106,7 @@ async function main(uid) {
   { const d = normalize(positionLocal), u = atan(d.x, d.z.negate()).div(2 * Math.PI).add(.5), v = acos(clamp(d.y, -1, 1)).div(Math.PI); sky.material.colorNode = texture(out, vec3(u, v, 0).xy).rgb.mul(1.55); } sky.position.set(mx(U.centre[0]), 1.5, U.centre[2] - 2.2); sky.renderOrder = -1; scene.add(sky);
 
   const mirrors = []; const meshes = [];
-  for (const p of parts) { const m = new THREE.Mesh(p.g, cheapMat(p)); m.matrixAutoUpdate = false; m.userData = p; if (p.def.sheer) m.renderOrder = 2; if (p.def.glass && !p.m.startsWith('p_')) m.renderOrder = 3; scene.add(m); meshes.push(m); if (p.def.mirror) mirrors.push(m); }
+  for (const p of parts) { const m = new THREE.Mesh(p.g, cheapMat(p)); m.visible = shows(p, new Set()); m.matrixAutoUpdate = false; m.userData = p; if (p.def.sheer) m.renderOrder = 2; if (p.def.glass && !p.m.startsWith('p_')) m.renderOrder = 3; scene.add(m); meshes.push(m); if (p.def.mirror) mirrors.push(m); }
 
   // ---------- capture one reflection probe per room from the baked scene
   const pm = new THREE.PMREMGenerator(renderer); const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; let k = 0; const nR = Object.keys(rooms).length;
@@ -147,7 +151,7 @@ async function main(uid) {
   }
 
   // ---------- navigation grids
-  const G = meta.nav, unb = s => { const b = atob(s), o = new Uint8Array(G.w * G.h); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i >> 3) >> (7 - (i & 7)) & 1; return o; }, nav = unb(G.b), open = unb(G.wall);
+  const G = meta.nav, unb = s => { const b = atob(s), o = new Uint8Array(G.w * G.h); for (let i = 0; i < o.length; i++) o[i] = b.charCodeAt(i >> 3) >> (7 - (i & 7)) & 1; return o; }, nav = unb(G.b), open = unb(G.wall), open0 = open.slice(), fix0 = HK && unb(HK.fix);
   const cell = (x, z) => { const i = Math.floor(x / G.cs), j = Math.floor(-z / G.cs); return i < 0 || j < 0 || i >= G.w || j >= G.h ? -1 : j * G.w + i; }, ok = (x, z) => { const c = cell(x, z); return c >= 0 && nav[c] === 1; };
   const centre = c => new V3((c % G.w + .5) * G.cs, 0, -(Math.floor(c / G.w) + .5) * G.cs);
   function nearest(x, z, R = 1.2) { if (ok(x, z)) return cell(x, z); let best = -1, bd = R * R; const n = Math.ceil(R / G.cs), ci = Math.floor(x / G.cs), cj = Math.floor(-z / G.cs); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const a = ci + i, b = cj + j; if (a < 0 || b < 0 || a >= G.w || b >= G.h || !nav[b * G.w + a]) continue; const d = (i * i + j * j) * G.cs * G.cs; if (d < bd) { bd = d; best = b * G.w + a; } } return best; }
@@ -158,6 +162,22 @@ async function main(uid) {
     if (from[b] < 0) return null; const P = [centre(b)]; for (let c = b; from[c] >= 0; c = from[c]) P.unshift(centre(from[c]));
     const see = (p, q) => { const d = p.distanceTo(q), n = Math.ceil(d / .03); for (let i = 0; i <= n; i++) if (!ok(p.x + (q.x - p.x) * i / n, p.z + (q.z - p.z) * i / n)) return false; return true; }; const o = [P[0]]; let i = 0; while (i < P.length - 1) { let j = Math.min(P.length - 1, i + 60); while (j > i + 1 && !see(P[i], P[j])) j--; o.push(P[j]); i = j; } return o;
   }
+
+  // ---------- hackable walls: show or hide what belongs to them and work out the floor again. Returns the grid of fixed fittings
+  let gone = new Set();
+  function setWalls(ids) {
+    gone = new Set(ids); const w = G.w, h = G.h; for (const m of meshes) m.visible = shows(m.userData, gone) && !(m.userData.def.sheer && S.mode === 'doll');
+    open.set(open0); for (const c of HK.cells) if (c.ids.every(i => gone.has(i))) { const [a, b, x, y] = c.r.map(v => Math.round(v / G.cs)); for (let j = b; j < y; j++) open.fill(1, j * w + a, j * w + x); }
+    const fix = fix0.slice(); for (const c of HK.col) if (shows(c, gone)) for (const i of c.i) fix[i] = 1;
+    // walkable: open floor, a body's width from anything solid, joined to the start (as export.py does)
+    const free = i => open[i] && !fix[i], er = new Uint8Array(w * h); nav.fill(0);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let k = 1; for (let v = -2; v <= 2 && k; v++) for (let u = -2; u <= 2; u++) { if (Math.abs(v) === 2 && u) continue; const a = i + u, b = j + v; if (a >= 0 && b >= 0 && a < w && b < h && !free(b * w + a)) { k = 0; break; } } er[j * w + i] = k; }
+    const q = [Math.floor(HK.start[1] / G.cs) * w + Math.floor(HK.start[0] / G.cs)]; if (er[q[0]]) nav[q[0]] = 1; else q.pop();
+    while (q.length) { const c = q.pop(), x = c % w; for (const n of [x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1, c - w, c + w]) if (n >= 0 && n < w * h && er[n] && !nav[n]) { nav[n] = 1; q.push(n); } }
+    gaps(); if (S.mode === 'walk' && !ok(S.x, S.z)) { const c = nearest(S.x, S.z); if (c >= 0) { const p = centre(c); S.x = p.x; S.z = p.z; } } S.path = null; S.dirty = 3; return fix;
+  }
+  // on the small plan: cover the two wall lines where a wall is gone
+  function gaps() { $('#gaps').innerHTML = HK.cells.filter(c => c.ids.every(i => gone.has(i))).map(({ r: [a, b, c, d] }) => { const w = (c - a) * PPM, h = (d - b) * PPM, e = 1.4, n = w < h ? [e, 0] : [0, e]; return `<rect x="${a * PPM + 320 - n[0]}" y="${U.oy - d * PPM - n[1]}" width="${w + 2 * n[0]}" height="${h + 2 * n[1]}"/>`; }).join(''); }
 
   // ---------- state
   const EYE = 1.5, S = { x: 0, z: 0, yaw: 0, pitch: 0, path: null, mode: 'walk', dirty: 3, tyaw: null, tp: null };
@@ -193,7 +213,7 @@ async function main(uid) {
 
   // ---------- dollhouse
   const doll = { th: .5, ph: .62, r: U.far }; let fov = 66;
-  function setMode(m) { S.mode = m; $('#doll').setAttribute('aria-pressed', m === 'doll'); document.body.classList.toggle('doll', m === 'doll'); sky.visible = m !== 'doll'; scene.background.set(m === 'doll' ? 0x1f2326 : 0xdfe8ee); ring.visible = false; S.path = null; for (const q of meshes) if (q.userData.def.sheer) q.visible = m !== 'doll'; size(); S.dirty = 3; }
+  function setMode(m) { S.mode = m; $('#doll').setAttribute('aria-pressed', m === 'doll'); document.body.classList.toggle('doll', m === 'doll'); sky.visible = m !== 'doll'; scene.background.set(m === 'doll' ? 0x1f2326 : 0xdfe8ee); ring.visible = false; S.path = null; for (const q of meshes) if (q.userData.def.sheer) q.visible = m !== 'doll' && shows(q.userData, gone); size(); S.dirty = 3; }
   $('#doll').onclick = () => setMode(S.mode === 'doll' ? 'walk' : 'doll');
   // sketch view toggle, remembered between visits
   const setSketch = on => { sketch = on; if (on) sketchPost ||= makeSketch(); $('#sketch').setAttribute('aria-pressed', on); try { localStorage.setItem('aot-sketch', on ? '1' : ''); } catch { } S.dirty = 3; };
@@ -203,7 +223,7 @@ async function main(uid) {
   // ---------- plan
   const pl = $('#plan svg'), NS = 'http://www.w3.org/2000/svg';
   const RP = U.plan, LBL = U.labels, vb = U.view.split(/\s+/).map(Number); pl.setAttribute('viewBox', MIR ? [CP - vb[0] - vb[2], vb[1], vb[2], vb[3]].join(' ') : U.view);
-  pl.innerHTML = `<g${MIR ? ` transform="matrix(-1 0 0 1 ${CP} 0)"` : ''}>` + Object.entries(RP).map(([i, d]) => `<path data-r="${i}" d="${d}"/>`).join('') + '</g>' + Object.values(LBL).map(l => `<text x="${px(l[1])}" y="${l[2]}">${pesName(l[0])}</text>`).join('') + '<g id="me"><path d="M0 0L-26 -46A53 53 0 0 1 26 -46Z"/><circle r="8"/></g>'; const me = $('#me');
+  pl.innerHTML = `<g${MIR ? ` transform="matrix(-1 0 0 1 ${CP} 0)"` : ''}>` + Object.entries(RP).map(([i, d]) => `<path data-r="${i}" d="${d}"/>`).join('') + '</g><g id="gaps"></g>' + Object.values(LBL).map(l => `<text x="${px(l[1])}" y="${l[2]}">${pesName(l[0])}</text>`).join('') + '<g id="me"><path d="M0 0L-26 -46A53 53 0 0 1 26 -46Z"/><circle r="8"/></g>'; const me = $('#me');
   pl.addEventListener('click', e => { const r = e.target.dataset?.r; if (r) go(r); });
   const nav_ = $('#rooms'); nav_.innerHTML = Object.keys(SPOTS).map(i => `<button data-go="${i}">${SPOTS[i][0]}</button>`).join(''); nav_.addEventListener('click', e => { const i = e.target.dataset.go; if (i) { go(i); el.focus({ preventScroll: true }); } });
   $('#planb').onclick = () => { const h = document.body.classList.toggle('noplan'); $('#planb').setAttribute('aria-pressed', !h); }; if (innerWidth < 620) { document.body.classList.add('noplan'); $('#planb').setAttribute('aria-pressed', false); }
@@ -218,7 +238,7 @@ async function main(uid) {
   function pickMirrors() { // at most two live mirrors at a time
     if (S.mode === 'doll') { for (const m of mirrors) m.material = m.userData.soft; return; }
     pmx.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pmx); const c = [];
-    for (const m of mirrors) { const u = m.userData, v = cam.position.clone().sub(u.c), d = v.length(); u.want = false; if (v.dot(u.n) > .02 && d < 6 && fr.intersectsObject(m)) { const p = u.c, n = Math.ceil(d / .06); let vis = true; for (let i = 1; i < n; i++) { const a = cell(p.x + u.n.x * .08 + v.x * i / n, p.z + u.n.z * .08 + v.z * i / n); if (a >= 0 && !open[a]) { vis = false; break; } } if (vis) c.push([d / Math.sqrt(u.big), u]); } }
+    for (const m of mirrors) { const u = m.userData, v = cam.position.clone().sub(u.c), d = v.length(); u.want = false; if (m.visible && v.dot(u.n) > .02 && d < 6 && fr.intersectsObject(m)) { const p = u.c, n = Math.ceil(d / .06); let vis = true; for (let i = 1; i < n; i++) { const a = cell(p.x + u.n.x * .08 + v.x * i / n, p.z + u.n.z * .08 + v.z * i / n); if (a >= 0 && !open[a]) { vis = false; break; } } if (vis) c.push([d / Math.sqrt(u.big), u]); } }
     c.sort((a, b) => a[0] - b[0]); for (const x of c.slice(0, 2)) x[1].want = true; for (const m of mirrors) { const w = m.userData.want ? m.userData.hard : m.userData.soft; if (m.material !== w) m.material = w; }
   }
   let last = performance.now(), acc = 0, cnt = 0;
@@ -246,10 +266,9 @@ async function main(uid) {
   $('#units').onclick = () => { try { history.pushState(null, '', location.pathname + location.search); } catch { } location.reload(); };
   addEventListener('popstate', () => { if (!parse()[0]) location.reload(); });
   const look = (px, pz, x, z, y) => { const c = nearest(px, pz, .5); if (c < 0) return; const p = centre(c); S.x = p.x; S.z = p.z; S.yaw = aim(p.x, p.z, x, z); S.pitch = -Math.atan2(EYE - y, Math.hypot(x - p.x, z - p.z)); S.path = null; setMode('walk'); };
-  const data = sharedData(), shared = data ? await unpackDesign(data) : null;
-  const studio = meta.studio ? initStudio({ shared, badLink: !!data && !shared, uid, variant: VAR, mirror: MIR, U, meta, scene, probeT, RN, el, S, cam, nav, open, PX, size, look, paint, paintBase: PAINT, floor: floorTone, room: () => cur, dirty: () => { S.dirty = 3; } }) : null; $('#design').hidden = !studio;
+  const studio = meta.studio ? initStudio({ hack: HK, setWalls, relight: () => { if (!LIVE) location.reload(); }, shared, badLink: !!data && !shared, uid, variant: VAR, mirror: MIR, U, meta, scene, probeT, RN, el, S, cam, nav, open, PX, size, look, paint, paintBase: PAINT, floor: floorTone, room: () => cur, dirty: () => { S.dirty = 3; } }) : null; $('#design').hidden = !studio;
   if ((Q.has('design') || wantDesign) && studio) studio.setDesign(true);
-  window.__t = { get sketch() { return { on: sketch, built: !!sketchPost }; }, setSketch, studio, RT: THREE.RenderTarget, S, go, frame, doll, setMode, cam, renderer, mirrors, pickMirrors, size, post, scene, meshes, route, nearest, cell, ok };
+  window.__t = { setWalls, nav, get sketch() { return { on: sketch, built: !!sketchPost }; }, setSketch, studio, RT: THREE.RenderTarget, S, go, frame, doll, setMode, cam, renderer, mirrors, pickMirrors, size, post, scene, meshes, route, nearest, cell, ok };
   if (Q.has('still')) { frame(); } else { frame(); renderer.setAnimationLoop(loop); }
   ui.bar.style.width = '100%'; $('#load').classList.add('done'); setTimeout(() => { $('#load').hidden = true; }, 700); document.body.classList.add('ready'); window.__ready = performance.now() - T1;
 }
@@ -260,6 +279,7 @@ function mirrorMeta(meta, W) {
   for (const r of Object.values(meta.rooms)) { const a = r.lo[0]; r.lo[0] = f(r.hi[0]); r.hi[0] = f(a); r.p[0] = f(r.p[0]); }
   const g = meta.nav, flip = s => { const b = atob(s), n = g.w * g.h, o = new Uint8Array(Math.ceil(n / 8)); for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) { const k = j * g.w + i; if (b.charCodeAt(k >> 3) >> (7 - (k & 7)) & 1) { const m = j * g.w + g.w - 1 - i; o[m >> 3] |= 128 >> (m & 7); } } let t = ''; for (const c of o) t += String.fromCharCode(c); return btoa(t); };
   g.b = flip(g.b); g.wall = flip(g.wall);
+  if (meta.hack) { const h = meta.hack; h.fix = flip(h.fix); h.start[0] = f(h.start[0]); for (const c of [...h.walls, ...h.cells]) c.r = rect(c.r); for (const c of h.col) c.i = c.i.map(k => k - k % g.w + g.w - 1 - k % g.w); }
   const st = meta.studio; if (!st) return;
   st.fix = flip(st.fix); for (const k of Object.keys(st.areas)) st.areas[k] = st.areas[k].map(rect); st.doors = st.doors.map(rect); st.wards = st.wards.map(q => { const o = rect(q); o[4] = -q[4]; return o; });
 }

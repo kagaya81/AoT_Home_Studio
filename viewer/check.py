@@ -1,13 +1,16 @@
 # every automatic check in one command, against the built viewer. Run after `npm run build`; several minutes for everything without a graphics card.
 #   python check.py                  all units
 #   python check.py c1 d3f           only these units
-#   python check.py --only layout    one part: walls, layout, app
+#   python check.py --only layout    one part: walls, layout, hack, app
 # Set CHROME if Playwright has no browser of its own. Exit code 1 if anything failed.
 #   walls   wardrobes and air-cons against their walls and doors, from the bake scenes
 #   layout  the suggested layout in Standard and Mirror: everything fits, no warnings, a dining set, no page errors
+#   hack    walls taken out: undo, saving, links, the floor, and the suggested layout without them
 #   app     phone toolbar, Sketch, share links (once, in one unit)
 import sys,os,asyncio,http.server,threading,functools,argparse,subprocess,io,contextlib
 HERE=os.path.dirname(os.path.abspath(__file__)); BAKE=os.path.join(HERE,'..','bake'); PUB=os.path.join(HERE,'pub')
+SHOTS=os.environ.get('SHOTS')   # a folder to keep pictures of the layouts with walls out
+HACK={'c1':'abcde'}   # units with hackable walls
 ALL=['c1','c2p','c3s','c4s','d1','d2f','d3f','d4p','e1']
 
 def walls():   # runs in its own process per unit: importing the scene builds it
@@ -92,6 +95,30 @@ async def share(P,u):
     if await q.evaluate(KEEP)!=want or 'shared' not in await q.evaluate(BAR): bad.append('a cut-off link is not reported')
     errs+=q.errs; await own.close(); return f'{len(code)} characters',bad+errs[:3]
 
+async def hacks(P,u,combos):   # walls taken out: walkable floor, undo, saving, links, and the suggested layout with each set of walls gone
+    pg=await P.open('still=1&dpr=.25&design=1',u); bad=[]; W='JSON.stringify(__t.studio.state().walls)'
+    if combos=='basics':
+        if not await pg.evaluate("(()=>{const a=__t.nav.slice();__t.setWalls(['a']);__t.setWalls([]);return a.every((v,i)=>v===__t.nav[i])})()"): bad.append('the walkable floor differs after a wall is put back')
+        ids=await pg.evaluate("[...document.querySelectorAll('[data-tab=wall]')].map(b=>b.click())&&[...document.querySelectorAll('[data-wall]')].map(b=>b.dataset.wall)"); n0=await pg.evaluate('__t.nav.reduce((a,b)=>a+b)')
+        for w in ids:
+            await pg.evaluate(f"document.querySelector('[data-wall={w}]').click()"); n=await pg.evaluate('__t.nav.reduce((a,b)=>a+b)')
+            if n<=n0: bad.append(f'removing wall {w} opens no floor')
+            n0=n
+        want=await pg.evaluate(W); code=await pg.evaluate('__t.studio.share()'); await pg.evaluate("document.querySelector('#sundo').click()")
+        if len(await pg.evaluate('__t.studio.state().walls'))!=len(ids)-1: bad.append('undo does not put the wall back')
+        await pg.evaluate("document.querySelector('#sredo').click()"); await pg.reload(); await pg.wait_for_function('window.__ready',timeout=120000)
+        if await pg.evaluate(W)!=want: bad.append('removed walls are not saved')
+        q=await P.open('still=1&dpr=.25&design=1',f'{u}~{code}')
+        if await q.evaluate(W)!=want or await q.evaluate('__t.nav.reduce((a,b)=>a+b)')!=n0: bad.append('a shared link does not carry the removed walls')
+        await q.context.close(); await pg.context.close(); return f'{len(ids)} walls',bad+pg.errs[:3]
+    out=[]
+    for c in combos:
+        await pg.evaluate("(w)=>{const s=__t.studio.state();s.items.length=0;document.querySelector('[data-tab=wall]').click();document.querySelector('#wback').click();for(const k of w)document.querySelector(`[data-wall=${k}]`).click()}",list(c))
+        r=await pg.evaluate(SUGGEST); bad+=[f'{c} out: {n}: {t or l}' for n,l,t in r if l!='good']; out.append(f'{c} {len(r)}')
+        if not any(n.startswith('Dining table') for n,_,_ in r): bad.append(f'{c} out: no dining table')
+        if SHOTS: await pg.evaluate("document.querySelector('[data-tab=wall]').click()"); await pg.screenshot(path=f'{SHOTS}/{u}_{c}.png')
+    await pg.context.close(); return 'pieces with walls out: '+', '.join(out),bad+pg.errs[:3]
+
 async def main(units,only):
     from playwright.async_api import async_playwright
     class H(http.server.SimpleHTTPRequestHandler):
@@ -113,12 +140,15 @@ async def main(units,only):
     async with async_playwright() as p:
         b=await p.chromium.launch(**({'executable_path':os.environ['CHROME']} if os.environ.get('CHROME') else {})); P=Page(b,f'http://127.0.0.1:{srv.server_address[1]}'); J=[]
         if only in(None,'app'): J+=[run(f'app {f.__name__} {units[0]}',functools.partial(f,P,units[0])) for f in(share,sketch,phone)]
+        if only in(None,'hack'):
+            for u in units:
+                if u in HACK: L=list(HACK[u])+[HACK[u]]; J+=[run(f'hack {u} basics',functools.partial(hacks,P,u,'basics')),run(f'hack {u} layouts',functools.partial(hacks,P,u,L[::2])),run(f'hack {u} layouts',functools.partial(hacks,P,u,L[1::2]))]
         if only in(None,'walls'): J+=[run(f'walls {u}',functools.partial(wall,u)) for u in units]
         if only in(None,'layout'): J+=[run(f'layout {u} {"mirror" if v=="m" else "standard"}',functools.partial(layout,P,u,v)) for u in units for v in('','m')]
         await asyncio.gather(*J); await b.close()
     print(f'{fails} of {len(J)} checks failed' if fails else f'All {len(J)} checks passed'); return fails
 if __name__=='__main__':
     if '--scene' in sys.argv: walls()
-    a=argparse.ArgumentParser(); a.add_argument('units',nargs='*'); a.add_argument('--only',choices=['walls','layout','app']); a=a.parse_args()
+    a=argparse.ArgumentParser(); a.add_argument('units',nargs='*'); a.add_argument('--only',choices=['walls','layout','app','hack']); a=a.parse_args()
     if set(a.units)-set(ALL): sys.exit('Unknown unit: '+', '.join(set(a.units)-set(ALL)))
     sys.exit(bool(asyncio.run(main(a.units or ALL,a.only))))

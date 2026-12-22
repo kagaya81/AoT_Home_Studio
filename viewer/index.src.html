@@ -24,7 +24,7 @@ button{font:inherit;color:inherit;background:none;border:0;min-height:44px;paddi
 #pick header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:18px 40px;padding-bottom:clamp(18px,3vw,28px);border-bottom:1px solid var(--line)}
 #pick h1{margin:0;font-size:clamp(34px,5.4vw,60px);line-height:1;font-weight:650;font-variation-settings:var(--wide);letter-spacing:-.015em;max-width:15ch}
 #pick header p{margin:14px 0 0;color:var(--dim);font-size:16px;max-width:58ch}
-#pick #disc{margin-top:clamp(22px,3vw,32px);padding:12px 16px;border-left:3px solid var(--tape);border-radius:0 8px 8px 0;background:var(--panel);color:var(--dim);font-size:14px;line-height:1.5}#disc span{display:block;max-width:80ch}#disc b{color:var(--ink);font-weight:600}
+#pick #disc{margin-block:clamp(14px,2vw,20px) 0;padding:12px 16px;border-left:3px solid var(--tape);border-radius:0 8px 8px 0;background:var(--panel);color:var(--dim);font-size:14px;line-height:1.5}#disc span{display:block;max-width:80ch}#disc b{color:var(--ink);font-weight:600}
 #beds{display:flex;gap:2px;background:var(--panel);border-radius:12px;padding:3px}#beds button{white-space:nowrap}
 #beds [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:clamp(14px,2vw,20px);margin-top:clamp(18px,3vw,28px)}
@@ -41,6 +41,7 @@ button{font:inherit;color:inherit;background:none;border:0;min-height:44px;paddi
 </style>
 <main id="pick" hidden><header><div><h1>Walk through a unit, then furnish it</h1><p>Nine layouts, each built to its floor plan and shown as handed over: white walls, vinyl floors, built-in wardrobes, kitchen and bathrooms. Each loads about 5 MB.</p></div>
 <div id="beds" role="group" aria-label="Filter by bedrooms"><button aria-pressed="true" data-b="">All</button><button aria-pressed="false" data-b="3">3 bedrooms</button><button aria-pressed="false" data-b="4">4 bedrooms</button><button aria-pressed="false" data-b="5">5 bedrooms</button></div></header>
+<p id="disc"><span><b>For guidance only.</b> Layouts, sizes, finishes and furniture fit are indicative. Check the developer's floor plans, and measure on site before you buy.</span></p>
 <div id="cards">
 <article class="u" data-beds="3"><button class="go" data-unit="c1"><img src="img/c1.webp" alt="Cutaway view of Type C1 from above"><span class="tb"><b>Type C1</b><span class="sz">78 sqm<small>840 sqft</small></span><span class="d">Three bedrooms with an open kitchen beside the dining area.</span></span></button><button class="plan" data-unit="c1" data-design="1">Plan furniture in C1</button></article>
 <article class="u" data-beds="3"><button class="go" data-unit="c2p"><img src="img/c2p.webp" alt="Cutaway view of Type C2P from above"><span class="tb"><b>Type C2P</b><span class="sz">81 sqm<small>872 sqft</small></span><span class="d">Three bedrooms around one long living and dining room.</span></span></button><button class="plan" data-unit="c2p" data-design="1">Plan furniture in C2P</button></article>
@@ -51,8 +52,7 @@ button{font:inherit;color:inherit;background:none;border:0;min-height:44px;paddi
 <article class="u" data-beds="4"><button class="go" data-unit="d2f"><img src="img/d2f.webp" alt="Cutaway view of Type D2F from above"><span class="tb"><b>Type D2F</b><span class="sz">112 sqm<small>1206 sqft</small></span><span class="d">Four bedrooms and a study corner.</span></span></button><button class="plan" data-unit="d2f" data-design="1">Plan furniture in D2F</button></article>
 <article class="u" data-beds="4"><button class="go" data-unit="d4p"><img src="img/d4p.webp" alt="Cutaway view of Type D4P from above"><span class="tb"><b>Type D4P</b><span class="sz">112 sqm<small>1206 sqft</small></span><span class="d">Four bedrooms with a dry kitchen by the entrance and a wet kitchen behind glass.</span></span></button><button class="plan" data-unit="d4p" data-design="1">Plan furniture in D4P</button></article>
 <article class="u" data-beds="5"><button class="go" data-unit="e1"><img src="img/e1.webp" alt="Cutaway view of Type E1 from above"><span class="tb"><b>Type E1</b><span class="sz">126 sqm<small>1356 sqft</small></span><span class="d">Five bedrooms including a junior master, plus dry and wet kitchens.</span></span></button><button class="plan" data-unit="e1" data-design="1">Plan furniture in E1</button></article>
-</div>
-<p id="disc"><span><b>For guidance only.</b> Layouts, sizes and finishes are indicative, and furniture placed in Design is a planning aid, not a measured fit. Refer to the developer's floor plans and sales brochure, and measure on site before you buy.</span></p></main>
+</div></main>
 <div id="load" hidden><h1>Type D1 walkthrough</h1><p>Four bedrooms, 95 sqm / 1023 sqft, built to the floor plan and lit by ray tracing.</p><div id="bar"><i></i></div><p id="msg" role="status">Loading the unit</p><p id="err"></p></div>
 <style>
 #top{position:fixed;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}#top>*{pointer-events:auto;background:var(--glass);border-radius:12px}
@@ -105,6 +105,8 @@ button{font:inherit;color:inherit;background:none;border:0;min-height:44px;paddi
 .cards.pics button{padding:6px 10px 6px 6px}.cards.pics img{flex:none;width:52px;height:52px;border-radius:6px;background:#fff;object-fit:contain}#spanel .kicker{margin:18px 0 0;font-size:16px;font-weight:650;color:var(--ink);font-variation-settings:var(--wide)}
 .cards i,.li i{flex:none;width:14px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}.cards small,.li small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
 .li{width:100%;margin:4px 0}.li span{flex:1}.li em{font-style:normal;color:var(--dim);font-size:13px;white-space:nowrap}.li.on{box-shadow:inset 0 0 0 2px var(--tape)}.li.warn small{color:#f0bb64}.li.bad small{color:#ff9a88}
+.wl[aria-pressed=true]{background:rgba(242,193,78,.16);color:var(--ink)}.wl[aria-pressed=true] em{color:var(--tape)}
+#ssvg .hw{cursor:pointer}#ssvg .hit{fill:transparent}#ssvg .hb{fill:var(--sel);stroke:#1c1f22;stroke-width:.02}#ssvg .hw:hover .hb{fill:var(--tape)}#ssvg .hw.off .hb{fill:rgba(217,154,0,.14);stroke:var(--sel);stroke-dasharray:.08 .06}#plan #gaps rect{fill:#3a3e42;pointer-events:none}
 .sum{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sum div{background:rgba(238,240,236,.06);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--dim)}.sum b{display:block;font-size:22px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .fit{border-radius:10px;padding:10px 12px;display:grid;gap:3px;font-size:13px;margin-bottom:6px}.fit b{font-size:15px}.fit{border-left:4px solid}.fit.good{background:rgba(109,187,134,.14);border-color:var(--good)}.fit.warn{background:rgba(240,145,60,.16);border-color:var(--warn)}.fit.bad{background:rgba(236,95,82,.18);border-color:var(--bad)}
 .ext{display:inline-block;margin:2px 0 6px;color:var(--tape);font-size:14px}

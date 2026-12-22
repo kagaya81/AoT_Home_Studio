@@ -63,22 +63,41 @@ H=2.8; HC=2.4; DH=2.14   # ceiling heights: living, dropped, door head
 DOORS=[]; WARDS=[]; ACS=[]       # for the planning studio: door openings and wardrobe fronts, world metres (x, y)
 def _rect(x0,y0,x1,y1):
     q=np.array([wp((X(a),Y(b),0))[:2] for a,b in((x0,y0),(x1,y0),(x1,y1),(x0,y1))]); return [round(float(v),3) for v in (*q.min(0),*q.max(0))]
+# walls the owner may hack away. Every wall face, floor strip and fitting that depends on one carries a condition, so the viewer can
+# show any combination: p['go'] shows it only when all those walls are gone, p['st'] hides it once all those walls are gone
+HACKW=[]; HACK=[]                # walls: (id, the two rooms it parts); solid boxes: (ids, room its floor joins, x0,y0,x1,y1, ceiling height)
+def hack(ids,room_,x0,y0,x1,y1,z): HACK.append((tuple(ids),room_,x0,y0,x1,y1,z))
+def tag(n0,go=(),st=()):
+    for p in PATCH[n0:]:
+        p['shell']=1
+        if go: p['go']=tuple(go)
+        if st: p['st']=tuple(st)
 def shell(C,smat,uvs):
     """turns carved room boxes (pixels of the plan) into walls, floors, ceilings and skirting"""
-    xs=sorted({v for q in C for v in(q[1],q[3])}); ys=sorted({v for q in C for v in(q[2],q[4])}); zs=sorted({v for q in C for v in(q[5],q[6])})
+    C_=C+[('',h[2],h[3],h[4],h[5],0,h[6]) for h in HACK]
+    xs=sorted({v for q in C_ for v in(q[1],q[3])}); ys=sorted({v for q in C_ for v in(q[2],q[4])}); zs=sorted({v for q in C_ for v in(q[5],q[6])})
     G=np.full((len(xs)-1,len(ys)-1,len(zs)-1),'',dtype='U10')
     for q in C: G[xs.index(q[1]):xs.index(q[3]),ys.index(q[2]):ys.index(q[4]),zs.index(q[5]):zs.index(q[6])]=q[0]
+    K=np.full(G.shape,-1)   # which hackable box a solid cell belongs to (door openings stay open)
+    for k,h in enumerate(HACK):
+        a=K[xs.index(h[2]):xs.index(h[4]),ys.index(h[3]):ys.index(h[5]),zs.index(0):zs.index(h[6])]; b=G[xs.index(h[2]):xs.index(h[4]),ys.index(h[3]):ys.index(h[5]),zs.index(0):zs.index(h[6])]; a[b=='']=k
     wx=np.array([X(v) for v in xs]); wy=np.array([Y(v) for v in ys]); wz=np.array(zs)
     for ax in range(3):
-        g=np.moveaxis(G,ax,0); co=[wx,wy,wz]; ca=co[ax]; o=[i for i in range(3) if i!=ax]; cu,cv=co[o[0]],co[o[1]]
+        g=np.moveaxis(G,ax,0); kk=np.moveaxis(K,ax,0); no=np.full(g.shape[1:],-1); co=[wx,wy,wz]; ca=co[ax]; o=[i for i in range(3) if i!=ax]; cu,cv=co[o[0]],co[o[1]]
         for i in range(g.shape[0]+1):
             A=g[i-1] if i>0 else np.full(g.shape[1:],''); Bb=g[i] if i<g.shape[0] else np.full(g.shape[1:],'')
-            for empty,solid,s in ((Bb,A,1),(A,Bb,-1)):   # face looks to +index or -index
-                ml=np.full(empty.shape,'',dtype='U40')
+            Ka=kk[i-1] if i>0 else no; Kb=kk[i] if i<g.shape[0] else no
+            for empty,solid,s,Ke,Ks in ((Bb,A,1,Kb,Ka),(A,Bb,-1,Ka,Kb)):   # face looks to +index or -index
+                ml=np.full(empty.shape,'',dtype='U80')
+                def label(u,v,r,go,st):
+                    p=np.zeros(3); p[ax]=ca[i]; p[o[0]]=(cu[u]+cu[u+1])/2; p[o[1]]=(cv[v]+cv[v+1])/2; sg=s if ax!=1 else -s
+                    ml[u,v]='|'.join((r,finish(r,ax,sg,p,smat(r,ax,sg,p)),','.join(go),','.join(st)))
                 for (u,v) in zip(*np.where((empty!='')&(empty!='out')&(solid==''))):
-                    p=np.zeros(3); p[ax]=ca[i]; p[o[0]]=(cu[u]+cu[u+1])/2; p[o[1]]=(cv[v]+cv[v+1])/2
-                    sg=s if ax!=1 else -s
-                    ml[u,v]=empty[u,v]+'|'+finish(empty[u,v],ax,sg,p,smat(empty[u,v],ax,sg,p))
+                    label(u,v,empty[u,v],(),HACK[Ks[u,v]][0] if Ks[u,v]>=0 else ())
+                for (u,v) in zip(*np.where((Ke>=0)&(solid=='')&(Ke!=Ks))):   # where a hacked wall stood: floor, ceiling and the ends of what is left
+                    a=HACK[Ke[u,v]]; b=HACK[Ks[u,v]][0] if Ks[u,v]>=0 else ()
+                    if b and set(b)<=set(a[0]): continue
+                    label(u,v,a[1],a[0],b)
                 done=ml==''
                 for u in range(ml.shape[0]):
                     for v in range(ml.shape[1]):
@@ -87,7 +106,7 @@ def shell(C,smat,uvs):
                         while v1+1<ml.shape[1] and ml[u,v1+1]==ml[u,v] and not done[u,v1+1]: v1+=1
                         u1=u
                         while u1+1<ml.shape[0] and (ml[u1+1,v:v1+1]==ml[u,v]).all() and not done[u1+1,v:v1+1].any(): u1+=1
-                        done[u:u1+1,v:v1+1]=True; r,m=ml[u,v].split('|')
+                        done[u:u1+1,v:v1+1]=True; r,m,go,st=ml[u,v].split('|'); go=[x for x in go.split(',') if x]; st=[x for x in st.split(',') if x]; n0=len(PATCH)
                         P=np.zeros((2,2,3)); P[...,ax]=ca[i]; P[...,o[0]]=np.array([[cu[u]]*2,[cu[u1+1]]*2]); P[...,o[1]]=np.array([[cv[v],cv[v1+1]]]*2)
                         N=np.zeros((2,2,3)); N[...,ax]=s if ax!=1 else -s
                         uv=None
@@ -98,6 +117,7 @@ def shell(C,smat,uvs):
                             q=P.copy(); n=N[0,0]; a=q[...,:2].reshape(-1,2).min(0); b=q[...,:2].reshape(-1,2).max(0); b2=b+np.abs(n[:2])*0
                             e0=a+np.minimum(n[:2]*.01,0); e1=b+np.maximum(n[:2]*.01,0)
                             with room(r): box('frameH',e0[0],e0[1],0,e1[0],e1[1],.07,0.002,skip='-z',col=False)
+                        tag(n0,go,st)
 @fixed
 def door(r,x0,y0,x1,y1,h=DH,w=2.3,o=.6,m=('frame','frameH')):
     DOORS.append(_rect(x0,y0,x1,y1))
