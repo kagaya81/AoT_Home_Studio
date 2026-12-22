@@ -542,7 +542,7 @@ export function initStudio(ctx) {
     <button id="sundo" title="Undo (Ctrl+Z)">Undo</button><button id="sredo" title="Redo (Ctrl+Y)">Redo</button><button id="smeasure" aria-pressed="false" title="Show clear floor widths under the pointer">Measure</button><button id="sfit" title="Fit the whole plan">Fit</button></div>
     <svg id="ssvg" tabindex="0"><g id="sbg"></g><g id="sitems"></g><g id="sover"></g></svg><p id="stip"></p></section>
   <aside id="spanel"><nav class="tabs" role="tablist"><button data-tab="add" role="tab">Add</button><button data-tab="item" role="tab">Item</button><button data-tab="list" role="tab">List</button><button data-tab="finish" role="tab">Finishes</button><button id="sflip" class="narrow" aria-pressed="false">Plan</button></nav>
-    <div data-pane="add"><div id="sempty"><p class="note">The unit is empty. Start from a furnished layout you can move and swap, or pick pieces one by one below.</p><button class="main" id="astart">Suggest a layout for the whole unit</button></div><input id="sq" type="search" placeholder="Search furniture" aria-label="Search furniture"><p class="note">Sizes are W × D × H in cm. Click one to place it in <b id="sinto">the living room</b>, then drag it on the plan.</p><div id="scat"></div>
+    <div data-pane="add"><div id="sempty"><p class="note">The unit is empty. Start from a furnished layout you can move and swap, or pick pieces one by one below.</p><button class="main" id="astart">Suggest a layout for the whole unit</button></div><input id="sq" type="search" placeholder="Search furniture" aria-label="Search furniture"><p class="note">Sizes are W × D × H in cm. Choose one to place it in <b id="sinto">the living room</b>, then drag it on the plan.</p><div id="scat"></div>
       <details id="scustom"><summary>Add your own piece</summary><label>Paste the product's size details<textarea id="cpaste" rows="3" placeholder="e.g. W210 x D88 x H83 cm, or Width 160 cm Depth 75 cm Height 74 cm"></textarea></label><button id="cparse" class="ghost">Read sizes</button><p id="cmsg" class="note"></p>
         <label>Name<input id="cname" placeholder="e.g. Linen 3-seater sofa"></label><label>Shape<select id="cshape">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
         <div class="row3"><label>W cm<input id="cw" type="number" min="1" inputmode="decimal"></label><label>D cm<input id="cd" type="number" min="1" inputmode="decimal"></label><label>H cm<input id="ch" type="number" min="0" inputmode="decimal"></label></div>
@@ -713,7 +713,7 @@ export function initStudio(ctx) {
   function download(n, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
   // put a piece at a spot relative to another: u across, v forward (towards the anchor's front), extra rotation
   const rel = (a, u, v, dr = 0) => { const c = Math.cos(rad(a.rot)), s = Math.sin(rad(a.rot)); return { x: a.x + u * c - v * s, z: a.z + u * s + v * c, rot: norm(a.rot + dr) }; };
-  const fits = i => !check(i, true).errors.length;
+  const fits = i => !check(i, true).errors.length, clear = i => check(i, true).level === 'good';   // clear: fits and leaves room in front of wardrobe doors
   function put(t, r, at, strict = false) { // place next to something if that fits, otherwise (unless strict) the best free spot in the room
     const i = clean({ ...(CATI[t] ? fromPiece(t) : fromCat(t)), id: 'i' + seq++, x: 0, z: 0 });
     for (const p of at || []) { Object.assign(i, p); if (roomAt(i.x, i.z) === r && fits(i)) { st.items.push(i); return i; } }
@@ -729,10 +729,20 @@ export function initStudio(ctx) {
   // a desk with its chair: find room for both together (the chair in front), then place them
   function deskSet(r, at, did = pick0('desk-walnut', 'desk'), cid = pick0('chair-mustard', 'office'), both = false) {   // both: place nothing unless the chair fits too
     const cd = depth(cid) + .06, d0 = clean({ ...(CATI[did] ? fromPiece(did) : fromCat(did)), id: 'tmp', x: 0, z: 0 }), big = { ...d0, d: d0.d + cd };
-    let p = null; for (const q of at || []) { const c = { ...big, ...rel(q, 0, cd / 2) }; if (roomAt(c.x, c.z) === r && fits(c)) { p = c; break; } }
-    if (!p) { const b = bestSpot(big, r); if (b && !check(b, true).errors.length) p = b; }
+    let p = null; for (const q of at || []) { const c = { ...big, ...rel(q, 0, cd / 2) }; if (roomAt(c.x, c.z) === r && clear(c)) { p = c; break; } }
+    if (!p) { const b = bestSpot(big, r); if (b && clear(b)) p = b; }
     if (!p) return both ? null : put(did, r);
     const d = put(did, r, [rel(p, 0, -cd / 2)], true); if (d) put(cid, r, [rel(d, 0, d.d / 2 + depth(cid) / 2 + .03, 180)], true); return d;
+  }
+  // bedside tables on both sides, sliding the bed along its wall if that makes room; a side with no clear space goes without
+  function bedsides(b, r) {
+    const t = pick0('side-white', 'night'), n = st.items.length, home = { x: b.x, z: b.z }; let best = null;
+    for (const [q, k] of [0, .1, -.1, .2, -.2, .3, -.3, .4, -.4, .5, -.5, .6, -.6].map((u, k) => [rel({ ...b, ...home }, u, 0), k])) {
+      b.x = q.x; b.z = q.z; st.items.length = n; if (k && !clear(b)) continue;
+      const got = []; for (const s of [-1, 1]) for (const g of [.25, .27]) { const i = clean({ ...(CATI[t] ? fromPiece(t) : fromCat(t)), id: 'i' + seq++, ...rel(b, s * (b.w / 2 + g), -b.d / 2 + .21) }); if (roomAt(i.x, i.z) === r && clear(i)) { st.items.push(i); got.push(i); break; } }
+      if (!best || got.length > best.got.length) best = { x: q.x, z: q.z, got }; if (got.length === 2) break;
+    }
+    st.items.length = n; b.x = best.x; b.z = best.z; st.items.push(...best.got);
   }
   const pick0 = (id, alt) => CATI[id] ? id : alt;
   async function starter() {
@@ -750,7 +760,7 @@ export function initStudio(ctx) {
       if (LAY.desk) { const did = pick0('desk-walnut', 'desk'); deskSet('living', onWall(did, LAY.desk).map(q => rel(q, 0, 0)), did); }
       if (tb) { const cid = pick('chair-white', 'chair'), cd = depth(cid) / 2; for (const [u, v, a] of [[-.35, -1, 0], [.35, -1, 0], [-.35, 1, 180], [.35, 1, 180]]) put(cid, dr, [.02, .06, .12].map(g => rel(tb, u, v * (tb.d / 2 + cd + g), a)), true); }   // chairs just clear of the table edge
     }
-    for (const r of ['master', 'jmaster']) if (has(r)) { const b = put(pick('bed-queen', 'queen'), r); if (b) for (const s of [-1, 1]) put(pick('side-white', 'night'), r, [rel(b, s * (b.w / 2 + .25), -b.d / 2 + .21), rel(b, s * (b.w / 2 + .27), -b.d / 2 + .21)], true); }
+    for (const r of ['master', 'jmaster']) if (has(r)) { const b = put(pick('bed-queen', 'queen'), r); if (b) bedsides(b, r); }
     for (const r of ['bed2', 'bed3', 'bed4', 'bed5']) if (has(r)) {   // desk and chair first so they get a wall; if the bed then has no room, the bed wins
       const n = st.items.length, ok = b => b && check(b, true).level === 'good';
       deskSet(r, null, undefined, undefined, true); const b1 = put(pick('bed-double', 'ssingle'), r);

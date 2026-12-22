@@ -89,6 +89,12 @@ Set `UNIT` to `c1`, `c2p`, `c3s`, `c4s`, `d1`, `d2f`, `d3f`, `d4p` or `e1`, then
 
 The full bake takes 10 to 15 minutes per unit on four CPU cores.
 
+### Home page pictures
+
+After changing or baking a unit, remake its picture from the built viewer (set `CHROME` if Playwright has no browser of its own):
+
+    cd ../viewer && npm run build && python cards.py d3f && npm run build
+
 ### Furniture catalogue for Design mode
 
 The show-flat pieces in Design mode are cut out of the furnished scenes:
