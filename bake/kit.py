@@ -41,7 +41,7 @@ def finish(r,ax,s,p,m):
 mat('bronze',col='#8a6b4a',rough=.3,metal=1,lm=False); mat('brass',col='#c39a58',rough=.22,metal=1,lm=False); mat('blackm',col='#1d1c1d',rough=.4,metal=.3,lm=False); mat('chrome',col='#d9dadb',rough=.08,metal=1,lm=False); mat('steel',col='#a9a9a8',rough=.28,metal=1,lm=False)
 mat('flute',col='#a5937f',rough=.26,metal=1,lm=False,flute=1); mat('mirror',col='#e8ecee',rough=.0,metal=1,lm=False,mirror=1); mat('mirt',col='#9a9189',rough=.03,metal=1,lm=False,mirror=1)
 mat('glass',col='#dfe9e8',rough=.03,lm=False,glass=.10); mat('railg',col='#dfe9e8',rough=.03,lm=False,glass=.10); mat('railk',col='#1d1c1d',rough=.4,metal=.3,lm=False)   # balcony railing glass and top rail: their own names so the viewer can drop them for a PES
- mat('glassd',col='#3c3833',rough=.04,lm=False,glass=.45); mat('frost',col='#cfe3e4',rough=.5,lm=False,emis=1.1); mat('blind',col='#e9e6df',rough=.8,lm=False,emis=1.0)
+mat('glassd',col='#3c3833',rough=.04,lm=False,glass=.45); mat('frost',col='#cfe3e4',rough=.5,lm=False,emis=1.1); mat('blind',col='#e9e6df',rough=.8,lm=False,emis=1.0)
 mat('sheer',col='#cfd0cc',rough=1,lm=False,sheer=.36); mat('sheerp',col='#cbbcb0',rough=1,lm=False,sheer=.42)
 mat('led',col='#ffd9a6',lm=False,emis=7.); mat('ledw',col='#fff1df',lm=False,emis=6.); mat('lamp',col='#fff0d8',lm=False,emis=10.); mat('sign',col='#f2a53a',lm=False,emis=1.35)
 mat('leaf',col='#4c6238',rough=.55,lm=False,dbl=1); mat('leafd',col='#33492b',rough=.5,lm=False,dbl=1); mat('leafo',col='#a4562c',rough=.6,lm=False,dbl=1)
