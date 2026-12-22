@@ -11,7 +11,10 @@ py=lambda y:OY[0]-y*S
 def off(dx,dy):
     OFF[0]+=dx; OFF[1]+=dy; yield; OFF[0]-=dx; OFF[1]-=dy
 PATCH=[]; ROOM=['living']; XF=[np.eye(4)]
-LIGHTS=[]
+class _Lights(list):
+    def append(s,l):   # a lamp on furniture that a bare unit leaves out gives no light either
+        if not dropping(): list.append(s,l)
+LIGHTS=_Lights()
 # Bare shell: furniture and decor are built inside loose(); built-ins (wardrobes, kitchen, bathrooms, doors,
 # windows, aircon, ceiling lights) are @fixed and survive inside it. SHOWFLAT=1 rebuilds the furnished showflat.
 import os,functools
