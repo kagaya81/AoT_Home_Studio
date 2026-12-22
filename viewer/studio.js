@@ -454,28 +454,50 @@ export function initStudio(ctx) {
   // put a piece at a spot relative to another: u across, v forward (towards the anchor's front), extra rotation
   const rel = (a, u, v, dr = 0) => { const c = Math.cos(rad(a.rot)), s = Math.sin(rad(a.rot)); return { x: a.x + u * c - v * s, z: a.z + u * s + v * c, rot: norm(a.rot + dr) }; };
   const fits = i => !check(i, true).errors.length;
-  function put(t, r, at) { // place next to something if that fits, otherwise the best free spot in the room
+  function put(t, r, at, strict = false) { // place next to something if that fits, otherwise (unless strict) the best free spot in the room
     const i = clean({ ...(CATI[t] ? fromPiece(t) : fromCat(t)), id: 'i' + seq++, x: 0, z: 0 });
     for (const p of at || []) { Object.assign(i, p); if (roomAt(i.x, i.z) === r && fits(i)) { st.items.push(i); return i; } }
-    const p = bestSpot(i, r); if (!p || check(p, true).errors.length) return null; Object.assign(i, p); st.items.push(i); return i;
+    if (strict) return null; const p = bestSpot(i, r); if (!p || check(p, true).errors.length) return null; Object.assign(i, p); st.items.push(i); return i;
   }
+  // a unit's own anchors for the suggested layout (units.js layout), turned into candidate spots near each anchor
+  const LAY = U.layout || {};
+  const anchor = p => { const [x, z] = ctx.PX(p[0], p[1]); return { x, z, rot: ctx.mirror ? (360 - (p[2] || 0)) % 360 : (p[2] || 0) }; };
+  const near = (a, step = .1, n = 6) => { const L = []; for (let k = 0; k <= n; k++) for (const s of k ? [1, -1] : [1]) { const c = Math.cos(rad(a.rot)), sn = Math.sin(rad(a.rot)); L.push({ x: a.x + s * k * step * c, z: a.z + s * k * step * sn, rot: a.rot }); } return L; };   // slide along the anchor's own across direction
+  const depth = t => (CATI[t] ? fromPiece(t) : fromCat(t)).d;
+  const onWall = (t, p) => { const a = anchor(p), d = depth(t); return [.02, .06, .1].flatMap(g => near(rel(a, 0, d / 2 + g), .1, 8)); };   // a few cm off the wall too: the fittings grid is coarse
+  const around = (p) => { const a = anchor(p), L = []; for (const [u, v] of [[0, 0], [.1, 0], [-.1, 0], [0, .1], [0, -.1], [.2, 0], [-.2, 0], [0, .2], [0, -.2], [.2, .2], [-.2, -.2], [.3, 0], [-.3, 0], [0, .3], [0, -.3]]) L.push(rel(a, u, v)); return L; };
+  // a desk with its chair: find room for both together (the chair in front), then place them
+  function deskSet(r, at, did = pick0('desk-walnut', 'desk'), cid = pick0('chair-mustard', 'office'), both = false) {   // both: place nothing unless the chair fits too
+    const cd = depth(cid) + .06, d0 = clean({ ...(CATI[did] ? fromPiece(did) : fromCat(did)), id: 'tmp', x: 0, z: 0 }), big = { ...d0, d: d0.d + cd };
+    let p = null; for (const q of at || []) { const c = { ...big, ...rel(q, 0, cd / 2) }; if (roomAt(c.x, c.z) === r && fits(c)) { p = c; break; } }
+    if (!p) { const b = bestSpot(big, r); if (b && !check(b, true).errors.length) p = b; }
+    if (!p) return both ? null : put(did, r);
+    const d = put(did, r, [rel(p, 0, -cd / 2)], true); if (d) put(cid, r, [rel(d, 0, d.d / 2 + depth(cid) / 2 + .03, 180)], true); return d;
+  }
+  const pick0 = (id, alt) => CATI[id] ? id : alt;
   async function starter() {
     await CATP; const pick = (id, alt) => CATI[id] ? id : alt;
     if (st.items.length && !confirm('Add a suggested layout on top of what is placed?')) return;
     $('#stip').textContent = 'Placing furniture…'; document.body.style.cursor = 'progress'; await new Promise(r => setTimeout(r, 40)); document.body.style.cursor = '';
     snap(); const n0 = st.items.length, has = r => AREAS[r] && AREAS[r].length;
     if (has('living')) {
-      const tv = put('console', 'living');
-      if (tv) { put('tv55', 'living', [{ ...rel(tv, 0, -tv.d / 2 + .12), lift: tv.h }]);
-        const sofa = put(pick('sofa-cream', 'sofa3'), 'living', [3.1, 3, 2.9, 2.8, 2.7, 2.6, 2.5, 2.4, 2.3, 2.2, 2.1].map(v => rel(tv, 0, v, 180)));
-        if (sofa) { const gap = Math.hypot(sofa.x - tv.x, sofa.z - tv.z), mid = (tv.d / 2 + gap - sofa.d / 2) / 2; put(pick('coffee-oval', 'coffee'), 'living', [rel(tv, 0, mid), rel(tv, 0, mid + .1)]); } }
+      const tv = put('console', 'living', LAY.tv && onWall('console', LAY.tv));
+      if (tv) { put('tv55', 'living', [{ ...rel(tv, 0, -tv.d / 2 + .12), lift: tv.h }], true);
+        const sofa = put(pick('sofa-cream', 'sofa3'), 'living', (LAY.tv ? LAY.sofa || [2.7, 2.6, 2.5, 2.4, 2.3, 2.2, 2.1] : [3.1, 3, 2.9, 2.8, 2.7, 2.6, 2.5, 2.4, 2.3, 2.2, 2.1]).map(v => rel(tv, 0, v, 180)));
+        if (sofa) { const gap = Math.hypot(sofa.x - tv.x, sofa.z - tv.z), mid = (tv.d / 2 + gap - sofa.d / 2) / 2; put(pick('coffee-oval', 'coffee'), 'living', [rel(tv, 0, mid), rel(tv, 0, mid + .1)], true); } }
       else put(pick('sofa-cream', 'sofa3'), 'living');
-      const dr = has('dining') ? 'dining' : 'living', tb = put(pick('dining-glass', 'dining4'), dr);
-      if (tb) for (const [u, v, a] of [[-.35, -1, 0], [.35, -1, 0], [-.35, 1, 180], [.35, 1, 180]]) put(pick('chair-white', 'chair'), dr, [rel(tb, u, v * (tb.d / 2 + .12), a), rel(tb, u, v * (tb.d / 2 + .06), a)]);
+      const dr = has('dining') ? 'dining' : 'living', tb = put(pick('dining-glass', 'dining4'), dr, LAY.dining && around(LAY.dining));
+      if (LAY.desk) { const did = pick0('desk-walnut', 'desk'); deskSet('living', onWall(did, LAY.desk).map(q => rel(q, 0, 0)), did); }
+      if (tb) { const cid = pick('chair-white', 'chair'), cd = depth(cid) / 2; for (const [u, v, a] of [[-.35, -1, 0], [.35, -1, 0], [-.35, 1, 180], [.35, 1, 180]]) put(cid, dr, [.02, .06, .12].map(g => rel(tb, u, v * (tb.d / 2 + cd + g), a)), true); }   // chairs just clear of the table edge
     }
-    for (const r of ['master', 'jmaster']) if (has(r)) { const b = put(pick('bed-queen', 'queen'), r); if (b) for (const s of [-1, 1]) put(pick('side-white', 'night'), r, [rel(b, s * (b.w / 2 + .25), -b.d / 2 + .21), rel(b, s * (b.w / 2 + .27), -b.d / 2 + .21)]); }
-    for (const r of ['bed2', 'bed3', 'bed4', 'bed5']) if (has(r)) { put(pick('bed-double', 'ssingle'), r); const d = put(pick('desk-walnut', 'desk'), r); if (d) put(pick('chair-mustard', 'office'), r, [rel(d, 0, d.d / 2 + .1, 180), rel(d, 0, d.d / 2, 180)]); }
-    if (has('study')) { const d = put('desk', 'study'); if (d) put('office', 'study', [rel(d, 0, d.d / 2 + .1, 180)]); }
+    for (const r of ['master', 'jmaster']) if (has(r)) { const b = put(pick('bed-queen', 'queen'), r); if (b) for (const s of [-1, 1]) put(pick('side-white', 'night'), r, [rel(b, s * (b.w / 2 + .25), -b.d / 2 + .21), rel(b, s * (b.w / 2 + .27), -b.d / 2 + .21)], true); }
+    for (const r of ['bed2', 'bed3', 'bed4', 'bed5']) if (has(r)) {   // desk and chair first so they get a wall; if the bed then has no room, the bed wins
+      const n = st.items.length, ok = b => b && check(b, true).level === 'good';
+      deskSet(r, null, undefined, undefined, true); const b1 = put(pick('bed-double', 'ssingle'), r);
+      if (!ok(b1)) { st.items.length = n; const b2 = put(pick('bed-double', 'ssingle'), r); deskSet(r, null, undefined, undefined, true);
+        if (b1 && !ok(b2)) { st.items.length = n; deskSet(r, null, undefined, undefined, true); put(pick('bed-double', 'ssingle'), r); } }
+    }
+    if (has('study')) deskSet('study', null, 'desk', 'office');
     if (has('kitchen')) put('fridge', 'kitchen');
     if (has('balcony') && CATI.bistro) put('bistro', 'balcony'); else if (has('balcony')) { const t = put('otable', 'balcony'); if (t) for (const s of [-1, 1]) put('ochair', 'balcony', [rel(t, s * .62, 0, s * 90), rel(t, 0, s * .62, s > 0 ? 180 : 0)]); }
     sel = null; commit(); setTab('list'); refresh(); $('#stip').textContent = `Placed ${st.items.length - n0} pieces where they fit. Move or swap anything; Undo takes the whole layout away.`;
