@@ -81,7 +81,6 @@ with room('balcony'):
     B('blackm',683,131.8,869,136.4,0,.012,.002,col=False)
     B('glass',655,51.4,869,51.7,.08,1.0,0,skip='-x+x-z+z-y',col=True); B('blackm',655,50.7,869,52.3,1.0,1.045,.004); B('glass',656.6,51,656.9,79,.08,1.0,0,skip='-y+y-z+z-x'); B('blackm',655.9,51,657.5,79,1.0,1.045,.004); B('white',655,49.5,869,54,0,.09,.003); B('white',655,51,659,79,0,.09,.003)
     curtain(X(663),Y(57),X(868),Y(57),.1,2.72,'sheer',seed=9); curtain(X(662.5),Y(57.5),X(662.5),Y(78.5),.1,2.72,'sheer',seed=10)
-    for i in range(11): B('winf',668.6,81.5+i*2.4,671,82.6+i*2.4,0,2.8,.002,skip='-z+z')
 with off(-1,-9): balcony_set()
 with off(84.5,-11): balcony_shelves()
 with room('balcony'), loose(): # lounge end: two armchairs and a side table
