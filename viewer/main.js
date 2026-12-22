@@ -5,6 +5,8 @@ import { UNITS } from './units.js';
 import { initStudio } from './studio.js';
 
 const $ = s => document.querySelector(s), LMMAX = 8, Q = new URLSearchParams(location.search);
+// preview build: light the rooms live (sun with shadows + sky fill) instead of loading baked light maps; ?baked=1 uses the light maps
+const LIVE = !Q.has('baked');
 const ui = { bar: $('#bar i'), msg: $('#msg') };
 const fail = e => { console.error(e); $('#load').hidden = false; ui.msg.textContent = 'This browser could not start the 3D view. Try a recent Chrome, Edge or Safari.'; $('#err').textContent = String(e && e.message || e); };
 
@@ -20,7 +22,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 
 async function main(uid) {
   const U = UNITS[uid], T1 = performance.now(); total = Object.entries(SIZES).reduce((a, [k, v]) => a + (k.startsWith(uid + '/') || k === 'outdoor.webp' || TEX[uid].includes(k) ? v : 0), 0);
-  $('#load h1').textContent = U.name; $('#load p').textContent = `${U.beds}, ${U.area}, built to the floor plan and lit by ray tracing.`; $('#unit').textContent = U.name; $('#size').textContent = `, ${U.area.split(' /')[0]}`; document.title = `${U.name} walkthrough`; $('#load').hidden = false;
+  $('#load h1').textContent = U.name; $('#load p').textContent = `${U.beds}, ${U.area}, built to the floor plan and ${LIVE ? 'lit live in your browser (preview)' : 'lit by ray tracing'}.`; $('#unit').textContent = U.name; $('#size').textContent = `, ${U.area.split(' /')[0]}`; document.title = `${U.name} walkthrough`; $('#load').hidden = false;
   // ---------- renderer: WebGPU, with automatic WebGL 2 fallback
   const renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'high-performance', forceWebGL: Q.has('webgl') });
   await renderer.init();
@@ -34,7 +36,7 @@ async function main(uid) {
   const bitmap = async (u) => createImageBitmap(await grab(u, 'image/webp'), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const texs = {}, names = [...new Set(Object.values(meta.mats).map(m => m.tex).filter(Boolean))];
   const mk = (img, srgb) => { const t = new THREE.Texture(img); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.needsUpdate = true; return t; };
-  const [bin, lmImg, outImg] = await Promise.all([grab(uid + '/geometry.json', 'application/json').then(b => b.text()).then(t => { const g = JSON.parse(t), s = atob(g.data), o = new Uint8Array(g.bytes); for (let i = 0; i < o.length; i++) o[i] = s.charCodeAt(i); return o.buffer; }), bitmap(uid + '/lm.webp'), bitmap('outdoor.webp'), ...names.map(async n => { texs[n] = mk(await bitmap(`t/${n}.webp`), true); })]);
+  const [bin, lmImg, outImg] = await Promise.all([grab(uid + '/geometry.json', 'application/json').then(b => b.text()).then(t => { const g = JSON.parse(t), s = atob(g.data), o = new Uint8Array(g.bytes); for (let i = 0; i < o.length; i++) o[i] = s.charCodeAt(i); return o.buffer; }), (LIVE ? createImageBitmap(new ImageData(new Uint8ClampedArray([255, 255, 255, 255]), 1, 1)) : bitmap(uid + '/lm.webp')), bitmap('outdoor.webp'), ...names.map(async n => { texs[n] = mk(await bitmap(`t/${n}.webp`), true); })]);
   const lm = mk(lmImg, false); lm.wrapS = lm.wrapT = THREE.ClampToEdgeWrapping; lm.anisotropy = 4; lm.generateMipmaps = false; lm.minFilter = THREE.LinearFilter;
   const out = mk(outImg, true); out.generateMipmaps = false; out.minFilter = THREE.LinearFilter;
   ui.msg.textContent = 'Placing furniture'; await tick();
@@ -55,7 +57,7 @@ async function main(uid) {
   const rooms = {}; for (const [k, r] of Object.entries(meta.rooms)) rooms[k] = { id: k, min: new THREE.Vector3(r.lo[0], 0, -r.hi[1]), max: new THREE.Vector3(r.hi[0], r.hi[2], -r.lo[1]), probe: new THREE.Vector3(r.p[0], r.p[2], -r.p[1]) };
 
   // ---------- materials
-  const lmE = pow(texture(lm, attribute('uv1')).rgb, vec3(2.2)).mul(LMMAX);
+  const lmE = LIVE ? mix(vec3(.22, .21, .2), vec3(.52, .53, .55), normalWorld.y.mul(.5).add(.5)).mul(mix(.8, 1.05, smoothstep(0, 2.6, positionWorld.y))).mul(+(Q.get('amb') || 1)) : pow(texture(lm, attribute('uv1')).rgb, vec3(2.2)).mul(LMMAX);
   const albedo = d => { const c = color(d.col); return d.tex ? texture(texs[d.tex], uv()).rgb.mul(c) : c; };
   const probeT = {}; const boxDir = (dir, room) => { const r = rooms[room], size = r.max.clone().sub(r.min), c = r.min.clone().add(r.max).multiplyScalar(.5); const pos = positionWorld, d = normalize(dir), sd = mix(d, vec3(1e-4), vec3(abs(d).lessThan(1e-4))); const hi = vec3(r.max.x + .05, r.max.y + .02, r.max.z + .05), lo = vec3(r.min.x - .05, -.02, r.min.z - .05); const t1 = hi.sub(pos).div(sd), t2 = lo.sub(pos).div(sd), m = max(t1, t2); const t = max(min(min(m.x, m.y), m.z), 0.02); return pos.add(d.mul(t)).sub(vec3(r.probe.x, r.probe.y, r.probe.z)); };
   class BakedLight extends THREE.LightingNode {            // baked GI + box projected room reflections
@@ -99,6 +101,13 @@ async function main(uid) {
   for (const r of Object.values(rooms)) { ui.msg.textContent = 'Capturing room reflections'; const rt = pm.fromScene(scene, 0, .05, 120, { size: 256, position: r.probe }); probeT[r.id] = rt.texture; ui.bar.style.width = 90 + (++k / nR) * 7 + '%'; await tick(); }
   renderer.toneMapping = tm;
   for (const m of meshes) m.material = finalMat(m.userData);
+  if (LIVE) { // a sun through the windows, shadows from walls, fins and ledges
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const bb = new THREE.Box3(); for (const m of meshes) { const d = m.userData.def, solid = !(d.glass && !m.userData.m.startsWith('p_')) && !d.sheer && !d.emis; m.castShadow = solid; m.receiveShadow = true; m.updateMatrix(); bb.union(m.geometry.boundingBox); }
+    const c = bb.getCenter(new THREE.Vector3()), R = bb.getSize(new THREE.Vector3()).length() / 2 + 2, sun = new THREE.DirectionalLight(0xfff2e0, +(Q.get('sun') || 3.2));
+    sun.position.copy(c).add(new THREE.Vector3(-.45, .62, -.64).normalize().multiplyScalar(R)); sun.target.position.copy(c); sun.castShadow = true; { const n = Math.min(innerWidth, innerHeight) < 700 ? 2048 : 4096; sun.shadow.mapSize.set(n, n); } sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
+    Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: .1, far: R * 2 }); sun.shadow.camera.updateProjectionMatrix(); scene.add(sun, sun.target);
+  }
 
   // planar mirrors: the closest visible ones get true reflections, others use the room probe
   const V3 = THREE.Vector3;
