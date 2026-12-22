@@ -51,7 +51,7 @@ def blockbox(m,x0,y0,z,w,d,h,col=False): box(m,X(x0),Y(y0),z,X(x0)+w,Y(y0)+d,z+h
 C=[]
 c=lambda r,*a:C.append((r,)+a)
 c('out',300,-20,900,36,-1,3.2); c('out',486,36,713,88,-1,3.2); c('out',713,36,900,111,-1,3.2); c('out',831,111,900,480,-1,3.2)
-c('out',300,42,362,287,-1,3.2); c('out',300,291,335,480,-1,3.2); c('out',335,361,443,480,-1,3.2); c('out',539,385,601,480,-1,3.2); c('out',601,353,831,480,-1,3.2)
+c('out',300,42,362,287,-1,3.2); c('out',300,291,335,480,-1,3.2); c('out',335,361,443,480,-1,3.2); c('out',539,385,601,480,-1,3.2); c('out',601,358,831,480,-1,3.2)
 c('living',366,116,485,232,0,H); c('living',366,232,490,291,0,H); c('living',339,291,497,357,0,H); c('living',447,357,497,385,0,HC)
 c('balcony',366,38,480,87,0,H); c('balcony',366,87,460,112,0,H); c('balcony',371,112,460,116,0,2.42); c('balcony',366,36,480,38,0,H); c('out',480,36,486,67,-1,3.2)
 with room('balcony'): side_rail(480,37,67,-1)   # the east side is open (C2P's west side, mirrored); the west side is solid wall   # open to the floor: a glass railing, not a parapet
@@ -59,10 +59,11 @@ c('corridor',490,232,709,273,0,HC)
 c('bed2',490,92,595,227,0,2.7); c('bed3',604,92,709,227,0,2.7); c('bed3',600,150,604,227,0,2.7); c('master',713,115,827,273,0,2.7)
 c('kitchen',497,277,597,347,0,HC); c('kitchen',502,347,597,381,0,HC); c('kitchen',497,273,545,277,0,HC)
 c('living',490,273,497,291,0,HC)   # open floor in front of the kitchen's glass corner, so the L of glass stands free
-c('bath2',601,277,665,349,0,HC); c('bath2',665,313,701,349,0,HC); c('mbath',706,277,818,327,0,HC); c('mbath',706,327,778,349,0,HC); c('hs',452,395,535,458,0,2.6)
-c('corridor',550,227,591,232,0,DH); c('corridor',606,227,646,232,0,DH); c('corridor',709,232,713,273,0,DH); c('master',715,273,753,277,0,DH); c('corridor',629,273,663,277,0,DH); c('hs',457,385,488,395,0,DH)
+c('bath2',640,277,706,354,0,HC); c('bath2',602,313,640,354,0,HC); c('mbath',714,278,827,328,0,HC); c('mbath',714,328,787,354,0,HC);   # per the Annex B3 plan: bath 2 with its shower under the services void, master bath in line with the master bedroom
+c('corridor',602,273,634,288,0,2.35); c('hs',452,395,535,458,0,2.6)   # DB/ST cupboard off the corridor; household shelter
+c('corridor',550,227,591,232,0,DH); c('corridor',606,227,646,232,0,DH); c('corridor',709,232,713,273,0,DH); c('master',721,273,757,278,0,DH); c('corridor',641,273,675,277,0,DH); c('hs',457,385,488,395,0,DH)
 c('bed2',490,88,595,92,.06,2.5); c('bed3',604,88,709,92,.06,2.5); c('master',713,111,827,115,.06,2.5)
-c('bath2',608,349,636,353,1.15,2.15); c('mbath',750,349,776,353,1.15,2.15); c('kitchen',545,381,581,385,.95,2.2)
+c('bath2',668,354,698,358,1.15,2.15); c('mbath',762,354,788,358,1.15,2.15); c('kitchen',545,381,581,385,.95,2.2)
 def smat(r,ax,s,p):
     x,y=px(p[0]),py(p[1])
     if ax==2 and s>0:
@@ -78,7 +79,11 @@ def smat(r,ax,s,p):
     return 'limew'
 shell(C,smat,{('living','rug_c4l'):lambda x,y:np.stack([(x-380)/98,(y-121)/93],-1),('master','rug_c4m'):lambda x,y:np.stack([(x-713)/114,(y-115)/158],-1)})
 # ---------------- doors, entrance
-door('corridor',550,227,591,232); door('corridor',606,227,646,232); door('corridor',709,232.5,713,272.5); door('master',715,273,753,277); door('corridor',629,273,663,277); door('hs',457,385,488,395,m=('white','white'))
+door('corridor',550,227,591,232); door('corridor',606,227,646,232); door('corridor',709,232.5,713,272.5); door('master',721,273,757,278); door('corridor',641,273,675,277)
+with room('corridor'):   # DB/ST: a pair of flush cupboard doors in the corridor wall
+    B('white',602.3,273.3,633.7,274.3,.02,2.33,.003); B('dark',617.85,273.1,618.15,274.3,.03,2.32,0,col=False)
+    for x in(615.5,620.5): B('steel',x-.25,272.7,x+.25,273.3,1.0,1.25,.001,col=False)
+door('hs',457,385,488,395,m=('white','white'))
 with room('living'): # front door on the west wall of the foyer
     main_door('living',339,322.5,1,'walnut','lever',hi=True)
 # ---------------- windows and curtains
@@ -87,11 +92,11 @@ pel('master',713,827,115,121.5); pel('bed2',490,595,92,98.5); pel('bed3',604,709
 cur('master',714,826.5,118,sd=1); cur('bed2',491,594.5,95,sd=2); cur('bed3',605,708.5,94.5,sd=3)
 for r,a,b,y in (('master',747,761,119),('bed2',549,562,96),('bed3',631,641,95.5)):
     with room(r): curtain(X(a),Y(y),X(b),Y(y),.015,2.6,'sheer',pl=.055,amp=.03,seed=a,col=False)
-for r,x0,x1 in (('bath2',608,636),('mbath',750,776)):
+for r,x0,x1 in (('bath2',668,698),('mbath',762,788)):
     with room(r):
-        for x in(x0,x1): B('winf',x-1,348.8,x+1,353,1.13,2.17,.003)
-        for z in(1.15,2.15): B('winf',x0,348.8,x1,353,z-.025,z+.025,.003)
-        B('frost',x0,350.8,x1,351.2,1.15,2.15,0,skip='-x+x-z+z-y',col=False)
+        for x in(x0,x1): B('winf',x-1,353.8,x+1,358,1.13,2.17,.003)
+        for z in(1.15,2.15): B('winf',x0,353.8,x1,358,z-.025,z+.025,.003)
+        B('frost',x0,355.8,x1,356.2,1.15,2.15,0,skip='-x+x-z+z-y',col=False)
 with room('kitchen'):
     for x in(545,563,581): B('white',x-.8,380.4,x+.8,383.5,.95,2.2,.003)
     for z in(.95,2.2): B('white',545,380.4,581,383.5,z-.02,z+.02,.003)
@@ -222,14 +227,15 @@ with off(-29,-8):
 # ---------------- bedrooms 2 and 3 (D1 modules), bathrooms (D1 modules, master bath mirrored as in C4S)
 with off(44,-10): bed2()
 with off(49,-10): bed3()
-with off(44,-8): bath2()
-with xf(T(506/S,0)@FX):
-    with off(0,-8): mbath()
+with xf(T(623/S,0)@FX):   # D1's bath 2 mirrored: vanity and WC on the east wall, shower under the void
+    with off(0,-3): bath2()
+with xf(T(515/S,0)@FX):
+    with off(0,-3): mbath()
 # ---------------- daylight portals
 D=(.78,.9,1.0)
 for x0,x1,y,s,z0,z1 in ((492,593,98,-1,.05,2.45),(606,707,98,-1,.05,2.45),(715,825,121,-1,.05,2.45)):
     area(((X(x0)+X(x1))/2,Y(y),(z0+z1)/2),(0,s,0),(1,0,0),(x1-x0)/S,z1-z0,1.,D,True)
-area((X(423),Y(40),1.45),(0,-1,0),(1,0,0),4.4,2.5,1.5,D,True); area((X(622),Y(347),1.65),(0,1,0),(1,0,0),.6,1.,.6,D,True); area((X(763),Y(347),1.65),(0,1,0),(1,0,0),.6,1.,.6,D,True); area((X(563),Y(379),1.6),(0,1,0),(1,0,0),.8,1.2,.7,D,True)
-RC=dict(living=(339,116,497,385),balcony=(366,36,480,116),corridor=(490,232,713,273),bed2=(490,92,595,227),bed3=(600,92,709,227),master=(713,115,827,273),kitchen=(497,273,597,381),bath2=(601,277,701,349),mbath=(706,277,818,349),hs=(452,385,535,458))
-PC=dict(living=(430,200),balcony=(420,80),corridor=(600,252),bed2=(540,170),bed3=(656,170),master=(767,200),kitchen=(550,330),bath2=(630,320),mbath=(750,305),hs=(490,425))
+area((X(423),Y(40),1.45),(0,-1,0),(1,0,0),4.4,2.5,1.5,D,True); area((X(683),Y(352),1.65),(0,1,0),(1,0,0),.6,1.,.6,D,True); area((X(775),Y(352),1.65),(0,1,0),(1,0,0),.6,1.,.6,D,True); area((X(563),Y(379),1.6),(0,1,0),(1,0,0),.8,1.2,.7,D,True)
+RC=dict(living=(339,116,497,385),balcony=(366,36,480,116),corridor=(490,232,713,273),bed2=(490,92,595,227),bed3=(600,92,709,227),master=(713,115,827,273),kitchen=(497,273,597,381),bath2=(602,277,706,354),mbath=(714,278,827,354),hs=(452,385,535,458))
+PC=dict(living=(430,200),balcony=(420,80),corridor=(600,252),bed2=(540,170),bed3=(656,170),master=(767,200),kitchen=(550,330),bath2=(675,320),mbath=(770,305),hs=(490,425))
 GRID=(13.,11.); SPAN=16.; START=(455,205)
