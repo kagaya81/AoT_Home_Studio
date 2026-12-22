@@ -6,8 +6,8 @@ import { UNITS } from './units.js';
 import { initStudio, unpackDesign } from './studio.js';
 
 const $ = s => document.querySelector(s), LMMAX = 8, Q = new URLSearchParams(location.search);
-// lighting: the ray-traced light map when the unit file says it matches the geometry (lm.py sets lit after a bake; export.py clears it),
-// otherwise light the rooms live in the browser (a sun with shadows and a sky fill). ?live=1 or ?baked=1 force one or the other.
+// lighting on this branch (preview-live-light): always live in the browser (a sun with shadows and a sky fill), never the 4096 px light map,
+// which takes much more memory and is suspected of stopping some iPhones. ?baked=1 still shows the light map.
 let LIVE = true;
 // layout variant: m = mirror (left and right reversed), p = PES (ground floor: the balcony becomes a private enclosed space with no railing)
 const VAR = ['m', 'p', 'pm'].includes(Q.get('v')) ? Q.get('v') : '', MIR = VAR.includes('m'), PES = VAR.includes('p');
@@ -41,7 +41,7 @@ async function main(uid) {
   const data = sharedData(), shared = data ? await unpackDesign(data) : null;
   // a light map only fits the walls it was baked with: a design with a wall removed is lit live
   const cut = d => !!(meta.hack && d && Array.isArray(d.walls) && d.walls.length), mineCut = () => { try { return cut(JSON.parse(localStorage.getItem('aot-studio:' + uid + (VAR ? ':' + VAR : '')))); } catch { return false; } };
-  LIVE = Q.has('live') || (shared ? cut(shared) : mineCut()) || !(meta.lit || Q.has('baked')); if (LIVE) total -= SIZES[uid + '/lm.webp'] || 0;
+  LIVE = Q.has('live') || (shared ? cut(shared) : mineCut()) || !Q.has('baked'); if (LIVE) total -= SIZES[uid + '/lm.webp'] || 0;
   $('#load p').textContent = `${U.beds}, ${U.area}, built to the floor plan and ${LIVE ? 'lit live in your browser' : 'lit by ray tracing'}.`;
   const Wm = meta.nav.w * meta.nav.cs, mx = x => MIR ? Wm - x : x; if (MIR) mirrorMeta(meta, Wm);
   const bitmap = async (u) => createImageBitmap(await grab(u, 'image/webp'), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
