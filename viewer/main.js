@@ -5,8 +5,9 @@ import { UNITS } from './units.js';
 import { initStudio } from './studio.js';
 
 const $ = s => document.querySelector(s), LMMAX = 8, Q = new URLSearchParams(location.search);
-// preview build: light the rooms live (sun with shadows + sky fill) instead of loading baked light maps; ?baked=1 uses the light maps
-const LIVE = !Q.has('baked');
+// lighting: the ray-traced light map when the unit file says it matches the geometry (lm.py sets lit after a bake; export.py clears it),
+// otherwise light the rooms live in the browser (a sun with shadows and a sky fill). ?live=1 or ?baked=1 force one or the other.
+let LIVE = true;
 // layout variant: m = mirror (left and right reversed), p = PES (ground floor: the balcony becomes a private enclosed space with no railing)
 const VAR = ['m', 'p', 'pm'].includes(Q.get('v')) ? Q.get('v') : '', MIR = VAR.includes('m'), PES = VAR.includes('p');
 const VNAME = [MIR && 'mirror', PES && 'PES'].filter(Boolean).join(', ');
@@ -25,7 +26,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 
 async function main(uid) {
   const U = UNITS[uid], T1 = performance.now(); total = Object.entries(SIZES).reduce((a, [k, v]) => a + (k.startsWith(uid + '/') || k === 'outdoor.webp' || TEX[uid].includes(k) ? v : 0), 0);
-  $('#load h1').textContent = U.name; $('#load p').textContent = `${U.beds}, ${U.area}, built to the floor plan and ${LIVE ? 'lit live in your browser (preview)' : 'lit by ray tracing'}.`; $('#unit').textContent = U.name + (VNAME ? `, ${VNAME}` : ''); $('#size').textContent = `, ${U.area.split(' /')[0]}`; document.title = `${U.name} walkthrough`; $('#load').hidden = false;
+  $('#load h1').textContent = U.name; $('#load p').textContent = `${U.beds}, ${U.area}, built to the floor plan.`; $('#unit').textContent = U.name + (VNAME ? `, ${VNAME}` : ''); $('#size').textContent = `, ${U.area.split(' /')[0]}`; document.title = `${U.name} walkthrough`; $('#load').hidden = false;
   // ---------- renderer: WebGPU, with automatic WebGL 2 fallback
   const renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'high-performance', forceWebGL: Q.has('webgl') });
   await renderer.init();
@@ -36,6 +37,8 @@ async function main(uid) {
   const aniso = Math.min(8, renderer.getMaxAnisotropy());
 
   const meta = JSON.parse(await (await grab(uid + '/unit.json', 'application/json')).text());
+  LIVE = Q.has('live') || !(meta.lit || Q.has('baked')); if (LIVE) total -= SIZES[uid + '/lm.webp'] || 0;
+  $('#load p').textContent = `${U.beds}, ${U.area}, built to the floor plan and ${LIVE ? 'lit live in your browser' : 'lit by ray tracing'}.`;
   const Wm = meta.nav.w * meta.nav.cs, mx = x => MIR ? Wm - x : x; if (MIR) mirrorMeta(meta, Wm);
   const bitmap = async (u) => createImageBitmap(await grab(u, 'image/webp'), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const texs = {}, names = [...new Set(Object.values(meta.mats).map(m => m.tex).filter(Boolean))];

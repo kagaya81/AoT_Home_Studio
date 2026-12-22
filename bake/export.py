@@ -62,5 +62,5 @@ areas={}
 for q in C:
     if q[0]!='out' and q[5]<=.06 and q[6]>1.8: areas.setdefault(q[0],[]).append([round(X(q[1]),3),round(Y(q[4]),3),round(X(q[3]),3),round(Y(q[2]),3)])
 studio=dict(areas=areas,doors=DOORS,wards=WARDS,fix=base64.b64encode(np.packbits((g>0).ravel()).tobytes()).decode())
-json.dump(dict(lo=lo.tolist(),span=span,parts=tab,mats=mt,rooms=rooms,nav=dict(w=W,h=H_,cs=CS,b=base64.b64encode(bits).decode(),wall=base64.b64encode(np.packbits(inside.ravel()).tobytes()).decode()),studio=studio),open(OUT+'unit.json','w'),separators=(',',':'))
+json.dump(dict(lit=False,lo=lo.tolist(),span=span,parts=tab,mats=mt,rooms=rooms,nav=dict(w=W,h=H_,cs=CS,b=base64.b64encode(bits).decode(),wall=base64.b64encode(np.packbits(inside.ravel()).tobytes()).decode()),studio=studio),open(OUT+'unit.json','w'),separators=(',',':'))
 print(len(out)/1e6,'MB',tv,ti//3,len(tab))
