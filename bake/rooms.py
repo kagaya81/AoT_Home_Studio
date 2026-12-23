@@ -145,12 +145,12 @@ def mbath(ya=285.2,yb=331):   # ya, yb: where the shower screen starts and ends
         with xf(T(X(369),Y(343),.72)@Ry(90)): cyl('p_white',0,0,0,.1,.05,20,col=False)
         for x,y in((345,308),(395,312),(424,322),(424,296)): spot(x,y,HC,1.15)
 @fixed
-def bath2(dx=0,yb=357,yt=338.5):   # dx: shower screen and rail moved along; yb: the window wall; yt: centre of the WC
+def bath2(dx=0,yb=357,yt=338.5,ya=321.2):   # dx: shower screen and rail moved along; ya: the wall at the shower's far end; yb: the window wall; yt: centre of the WC
     with room('bath2'):
         vanity(557.2,287,576.5,321,'W','bath2'); B('mirror',565.5,287,565.8,343,1.3,2.15,0,skip='-x-y+y-z+z',col=False); B('cabup',557.2,287,565.4,343,1.3,2.15,.002); B('cabup',557.2,321,565.4,343,1.04,1.07,.002); B('ledw',561,288,562,342,1.292,1.299,0,col=False); area((X(561.5),Y(315),1.29),(.1,0,-1),(0,1,0),1.2,.04,.9,(1,.85,.68))
         B('stone',557.2,321.2,565.4,yb,0,1.02,.002); B('quartz_top',557.2,321.2,566,yb,1.02,1.04,.003); toilet(565.4,yt,-90)
         soap(561.5,326,1.07); soap(561.5,330,1.07); cyl('p_red',X(561.5),Y(337),1.07,1.13,.03,18); cyl('p_red',X(561.5),Y(340.5),1.07,1.13,.03,18); soap(560.5,316,.835); soap(562.5,313,.835,.8); B('p_teal',562,316,565,319,.835,.9,.003,col=False)
-        B('glass',620.8+dx,321.3,621.1+dx,yb,.02,2.1,0,skip='+x-y+y-z+z'); B('floor_tile',620.2+dx,321,621.8+dx,yb,0,.03,.002); B('chrome',620.5+dx,yb-.8,621.5+dx,yb,0,2.1,.001); shower(641+dx,321.2,180); B('fluff',580,300,606,322,.001,.03,.012,skip='-z')
+        B('glass',620.8+dx,ya+.1,621.1+dx,yb,.02,2.1,0,skip='+x-y+y-z+z'); B('floor_tile',620.2+dx,ya-.2,621.8+dx,yb,0,.03,.002); B('chrome',620.5+dx,yb-.8,621.5+dx,yb,0,2.1,.001); shower(641+dx,ya,180); B('fluff',580,300,606,322,.001,.03,.012,skip='-z')
         for x,y in((600,300),(590,340),(640,340)): spot(x,y,HC,1.35)
 @loosef
 def hs():
