@@ -222,7 +222,7 @@ with room('kitchen'):
 with room('wc'):   # WC under the window on the east wall, corner basin by the door
     B('stone',631.3,457.6,639.1,490,0,1.02,.002); B('quartz_top',630.7,457.6,639.2,490,1.02,1.04,.003); toilet(631.3,473.8,90)
     box('ceramic',X(584),Y(490),.78,X(598.4),Y(481.5),.90,.02,k=3); tube('chrome',spline([(X(591.2),Y(489.5),.9),(X(591.2),Y(489.5),.98),(X(591.2),Y(486),.99)],5),.011,8)
-    B('mirror',583,489.6,599.4,490,1.15,1.85,0,skip='+y-x+x-z+z',col=False); spot(608,473,HC,1.4)
+    B('mirror',583,489.6,599.4,490,1.15,1.85,0,skip='-y-x+x-z+z',col=False); spot(608,473,HC,1.4)
 with off(90,-7), loose():
     with room('hs'):
         B('wbuilt',386,402,406,485,0,.86,.003); B('quartz_top',386,402,406.5,485,.86,.89,.003)
