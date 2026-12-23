@@ -91,7 +91,7 @@ with room('corridor'):   # DB/ST: a pair of flush cupboard doors in the corridor
     B('white',627.2,290.3,659.6,291.3,.02,2.33,.003); B('dark',643.25,290.1,643.55,291.3,.03,2.32,0,col=False)
     for x in(640.9,645.9): B('steel',x-.25,289.7,x+.25,290.3,1.0,1.25,.001,col=False)
 with room('dry'):  # front door on the west wall
-    main_door('dry',392,366,1,'dark','pull',hi=True)
+    main_door('dry',392,366,1,'dark','pull',hi=False)
 # ---------------- windows and curtains
 window('bed2',627,732,106,.06,2.5,[679],fin='R'); window('bed3',740.6,845.6,106,.06,2.5,[793],fin='L'); window('master',854,971.6,120.5,.06,2.5,[893,932],fin='L'); window('bed4',740.6,845.6,431.5,.06,2.5,[793],s=-1)
 pel('bed2',627,732,108,114.5); pel('bed3',740.6,845.6,108,114.5); pel('master',854,971.6,122.5,129); pel('bed4',740.6,845.6,423,429.5)
