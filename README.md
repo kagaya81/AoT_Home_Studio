@@ -89,6 +89,10 @@ Set `UNIT` to `c1`, `c2p`, `c3s`, `c4s`, `d1`, `d2f`, `d3f`, `d4p` or `e1`, then
 
 The full bake takes 10 to 15 minutes per unit on four CPU cores.
 
+### Ceiling heights
+
+`ceil_h` in `kit.py` holds the developer's Ceiling Height Schedule (clause 18) for every unit. The scenes keep the heights they were drawn with; `shell` builds each room at its scheduled height and `scene.py` moves lights, cabinet tops and air-cons with the ceiling.
+
 ### Hackable walls
 
 A unit offers a Walls tab in Design mode once its scene file lists its hackable walls, before `shell(...)` (see `bake/scene_c1.py`):

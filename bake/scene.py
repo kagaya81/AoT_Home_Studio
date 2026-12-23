@@ -9,6 +9,35 @@ elif UNIT=='d2f': from scene_d2f import *
 elif UNIT=='c1': from scene_c1 import *
 else:
     import importlib; _m=importlib.import_module('scene_'+UNIT); globals().update({k:v for k,v in vars(_m).items() if not k.startswith('__')})
+# everything drawn up to a ceiling follows it to its scheduled height (see ceil_h in kit.py): the top 6 cm of a piece moves with the
+# ceiling, so tall cabinets stretch, and nothing is left poking through a ceiling that came down. Lights and air-cons move whole
+def _fit_ceilings():
+    import numpy as np
+    def at(r,x,y):
+        best=None
+        for q in CEIL:
+            d=max(q[1]-x,x-q[2],0)+max(q[3]-y,y-q[4],0)+(0 if q[0]==r else 5)
+            if best is None or d<=best[0]: best=(d,q[5],q[6])
+        return best[1:]
+    unit=set()
+    for k,(a,b,z) in enumerate(ACS):
+        if b<=a: continue
+        Q=np.vstack([p['P'].reshape(-1,3) for p in PATCH[a:b]]); zo,zn=at(PATCH[a]['room'],*((Q.min(0)+Q.max(0))/2)[:2])
+        for p in PATCH[a:b]: p['P'][...,2]+=zn-zo
+        ACS[k][2]=z+zn-zo; unit|=set(range(a,b))
+    for i,p in enumerate(PATCH):
+        if i in unit or 'shell' in p: continue
+        P=p['P']; Q=P.reshape(-1,3); lo,hi=Q.min(0),Q.max(0)
+        if hi[2]<2.2: continue
+        zo,zn=at(p['room'],*((lo+hi)/2)[:2])
+        if lo[2]>zo+.02 or zo==zn or p['room']=='balcony' and hi[2]>zo+.02: continue
+        t=P[...,2]>zo-.06; P[...,2]=np.where(t,P[...,2]+zn-zo,P[...,2])
+        if zn<zo: P[...,2]=np.minimum(P[...,2],np.where(t,P[...,2],zn-.001))
+    for l in LIGHTS:
+        if l['p'][2]>2.2 and not l.get('day'):
+            r=min((q for q in CEIL),key=lambda q:max(q[1]-l['p'][0],l['p'][0]-q[2],0)+max(q[3]-l['p'][1],l['p'][1]-q[4],0))
+            if l['p'][2]>r[5]-.07: l['p']=(l['p'][0],l['p'][1],l['p'][2]+r[6]-r[5])
+_fit_ceilings()
 # built-in wardrobes sit tight against the walls behind and beside them. Room modules are shared between units whose rooms
 # differ by a few centimetres, so each wardrobe (carcass, doors, filler and door mirrors) slides onto the nearest wall within 20 cm
 def _snap_wards():

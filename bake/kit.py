@@ -59,7 +59,24 @@ def spot(x,y,z,p=1.,vis=True,col=(1,.80,.585),ang=72):
 def area(c,n,u,su,sv,w,col=(1,.76,.52),day=False):
     if dropping(): return
     LIGHTS.append(dict(t='area',p=wp(c),n=wd(n),u=wd(u),su=su,sv=sv,w=w,c=col,day=day))
-H=2.8; HC=2.4; DH=2.14   # ceiling heights: living, dropped, door head
+import os
+H=2.8; HC=2.4; DH=2.14   # heights the scenes are drawn with: living, dropped ceiling, door head
+# The ceilings that are built come from the developer's Ceiling Height Schedule (clause 18). shell() swaps each room's drawn height
+# for the scheduled one, and scene.py moves whatever touches a ceiling (lights, cabinet tops, air-cons) along with it.
+def ceil_h(r):
+    if r=='living': return 2.86 if os.environ.get('UNIT') in('c4s','d2f','d3f','d4p','e1') else 2.80
+    if r=='corridor': return 2.35                       # hallway to the bedrooms
+    if r in('mbath','bath2','jbath'): return 2.375
+    if r in('kitchen','dry','yard','wc'): return 2.40
+    if r=='balcony': return 2.90
+    return 2.80                                         # bedrooms, study, household shelter
+CEIL=[]                          # (room, x0,y0,x1,y1 in world metres, drawn height, built height)
+def _schedule(C):
+    for i,q in enumerate(C):
+        if q[0]!='out' and q[5]==0 and round(q[6],3) in(2.35,2.4,2.6,2.7,2.8):
+            z=2.35 if q[0]=='master' and q[6]==HC else ceil_h(q[0])   # the hallway's ceiling runs on over the space behind the master's door
+            CEIL.append((q[0],*sorted((X(q[1]),X(q[3]))),*sorted((Y(q[2]),Y(q[4]))),q[6],z)); C[i]=(*q[:6],z)
+    for i,h in enumerate(HACK): HACK[i]=(*h[:6],ceil_h(h[1]))
 DOORS=[]; WARDS=[]; ACS=[]       # for the planning studio: door openings and wardrobe fronts, world metres (x, y)
 def _rect(x0,y0,x1,y1):
     q=np.array([wp((X(a),Y(b),0))[:2] for a,b in((x0,y0),(x1,y0),(x1,y1),(x0,y1))]); return [round(float(v),3) for v in (*q.min(0),*q.max(0))]
@@ -74,7 +91,7 @@ def tag(n0,go=(),st=()):
         if st: p['st']=tuple(st)
 def shell(C,smat,uvs):
     """turns carved room boxes (pixels of the plan) into walls, floors, ceilings and skirting"""
-    C_=C+[('',h[2],h[3],h[4],h[5],0,h[6]) for h in HACK]
+    _schedule(C); C_=C+[('',h[2],h[3],h[4],h[5],0,h[6]) for h in HACK]
     xs=sorted({v for q in C_ for v in(q[1],q[3])}); ys=sorted({v for q in C_ for v in(q[2],q[4])}); zs=sorted({v for q in C_ for v in(q[5],q[6])})
     G=np.full((len(xs)-1,len(ys)-1,len(zs)-1),'',dtype='U10')
     for q in C: G[xs.index(q[1]):xs.index(q[3]),ys.index(q[2]):ys.index(q[4]),zs.index(q[5]):zs.index(q[6])]=q[0]
