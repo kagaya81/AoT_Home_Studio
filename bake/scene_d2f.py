@@ -307,7 +307,7 @@ ac('living',392,262,399.5,296,2.45,face='+x') if 0 else None
 with room('corridor'):
     with loose():
      for a,b in((627,688),(731,745.6),(788,845)): B('mirt',a,246,b,246.6,.04,2.38,0,skip='+y-x+x-z+z',col=False); B('dark',a-.3,245.8,a+.3,246.8,0,2.4,0,col=False)
-    for x in(635,680,725,770,815): spot(x,268,HC,1.1)
+    for x in(635,680,725,770,800): spot(x,268,HC,1.1)
 # ---------------- master: wardrobe, AC, extra light
 with room('master'):
     ward(904.6,258,971.6,287,n=3); B('ward',904,258,904.7,287,0,2.7,.001)

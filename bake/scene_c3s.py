@@ -121,7 +121,7 @@ with room('balcony'):
     vase('p_amber',725.5,71,.455,.9,0); books(730,79,.455,[('p_cream',.025),('p_teal',.02)],.2,.14,30)
     for x,y,s in((676,40,1.1),(778,40,.9)): lathe('p_grey',[(0,0),(.16*s,0),(.18*s,.42*s),(.17*s,.42*s),(0,.40*s)],24,(X(x),Y(y),0)); leaves('leafd',(X(x),Y(y),.65*s),150,.26*s,.11,int(x),.85,-.2)
     loose_end()
-    for x in(685,727,770):
+    for x in(695,727,770):
         for y in(52,98): spot(x,y,H,.6)
 # ---------------- living: C2P banquette on the west wall, C1 marble TV wall on the east wall, D1 dining
 with room('living'), loose():
@@ -166,7 +166,7 @@ with room('living'), loose():
 ac('living',704,123,739,131.5,2.5,'+y')
 # ---------------- corridor
 with room('corridor'):
-    for x in(474,530,584,640): spot(x,268,HC,1.3)
+    for x in(486,530,584,640): spot(x,268,HC,1.3)
     with loose(): frame('bronze','art1',626,290.6,1.15,.6,.45,180,0,.02,.02)
 # ---------------- study: desk on the west wall under lit shelves
 with room('study'), off(1,8), loose():
