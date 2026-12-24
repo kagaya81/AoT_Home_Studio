@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { texture, uv, attribute, vec3, vec4, float, color, uniform, normalWorld, positionWorld, positionViewDirection, normalView, cameraPosition, reflect, normalize, mix, pow, smoothstep, luminance, sin, fwidth, abs, max, min, clamp, atan, acos, positionLocal, pass, pmremTexture, reflector, roughness, getParallaxCorrectNormal, cross, dot, materialColor, faceDirection, reflectVector } from 'three/tsl';
-import { mrt, output, screenUV, screenSize, perspectiveDepthToViewZ, cameraNear, cameraFar, vec2, Fn } from 'three/tsl';
+import { mat3, exp2, sqrt, mrt, output, screenUV, screenSize, perspectiveDepthToViewZ, cameraNear, cameraFar, vec2, Fn } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { UNITS } from './units.js';
 import { initStudio, unpackDesign } from './studio.js';
@@ -12,15 +12,19 @@ let LIVE = true;
 // layout variant: m = mirror (left and right reversed), p = PES (ground floor: the balcony becomes a private enclosed space with no railing)
 const VAR = ['m', 'p', 'pm'].includes(Q.get('v')) ? Q.get('v') : '', MIR = VAR.includes('m'), PES = VAR.includes('p');
 const VNAME = [MIR && 'mirror', PES && 'PES'].filter(Boolean).join(', ');
+// opened from inside the estate model (its page puts this one in a frame): it sends the real view from this unit's balcony, we open in design mode and report back
+const EST = Q.has('estate') && window.parent !== window, tell = (t, x) => { if (EST) window.parent.postMessage({ src: 'aot-home', t, ...x }, '*'); };
+let gotView; const viewP = new Promise(r => { gotView = r; });
+if (EST) { document.documentElement.classList.add('est'); addEventListener('message', e => { const m = e.data; if (e.source !== window.parent || !m || m.src !== 'aot-estate') return; if (m.t === 'view') gotView(m); }); tell('hello'); }
 const ui = { bar: $('#bar i'), msg: $('#msg') };
-const fail = e => { console.error(e); $('#load').hidden = false; ui.msg.textContent = 'This browser could not start the 3D view. Try a recent Chrome, Edge or Safari.'; $('#err').textContent = String(e && e.message || e); };
+const fail = e => { console.error(e); tell('fail'); $('#load').hidden = false; ui.msg.textContent = 'This browser could not start the 3D view. Try a recent Chrome, Edge or Safari.'; $('#err').textContent = String(e && e.message || e); };
 
 // ---------- download with real byte progress
 const SIZES = __SIZES__, TEX = __TEX__; let total = 1, got = 0;
 async function grab(u, type) {
   const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status);
   const rd = r.body.getReader(), ch = []; let n = 0;
-  for (;;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); n += value.length; got += value.length; const f = Math.min(1, got / total); ui.bar.style.width = f * 90 + '%'; ui.msg.textContent = `Loading the unit, ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; }
+  for (;;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); n += value.length; got += value.length; const f = Math.min(1, got / total); ui.bar.style.width = f * 90 + '%'; tell('progress', { f: f * .8 }); ui.msg.textContent = `Loading the unit, ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; }
   return new Blob(ch, { type });
 }
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -47,9 +51,9 @@ async function main(uid) {
   const bitmap = async (u) => createImageBitmap(await grab(u, 'image/webp'), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const texs = {}, names = [...new Set(Object.values(meta.mats).map(m => m.tex).filter(Boolean))];
   const mk = (img, srgb) => { const t = new THREE.Texture(img); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.needsUpdate = true; return t; };
-  const [bin, lmImg, outImg] = await Promise.all([grab(uid + '/geometry.json', 'application/json').then(b => b.text()).then(t => { const g = JSON.parse(t), s = atob(g.data), o = new Uint8Array(g.bytes); for (let i = 0; i < o.length; i++) o[i] = s.charCodeAt(i); return o.buffer; }), (LIVE ? createImageBitmap(new ImageData(new Uint8ClampedArray([255, 255, 255, 255]), 1, 1)) : bitmap(uid + '/lm.webp')), bitmap('outdoor.webp'), ...names.map(async n => { texs[n] = mk(await bitmap(`t/${n}.webp`), true); })]);
+  const [bin, lmImg, outImg] = await Promise.all([grab(uid + '/geometry.json', 'application/json').then(b => b.text()).then(t => { const g = JSON.parse(t), s = atob(g.data), o = new Uint8Array(g.bytes); for (let i = 0; i < o.length; i++) o[i] = s.charCodeAt(i); return o.buffer; }), (LIVE ? createImageBitmap(new ImageData(new Uint8ClampedArray([255, 255, 255, 255]), 1, 1)) : bitmap(uid + '/lm.webp')), (EST ? Promise.race([viewP, new Promise(r => setTimeout(r, 60000))]).then(v => v?.faces ? v : bitmap('outdoor.webp')) : bitmap('outdoor.webp')), ...names.map(async n => { texs[n] = mk(await bitmap(`t/${n}.webp`), true); })]);
   const lm = mk(lmImg, false); lm.wrapS = lm.wrapT = THREE.ClampToEdgeWrapping; lm.anisotropy = 4; lm.generateMipmaps = false; lm.minFilter = THREE.LinearFilter;
-  const out = mk(outImg, true); out.generateMipmaps = false; out.minFilter = THREE.LinearFilter;
+  const view = outImg.faces ? outImg : null, out = view ? null : mk(outImg, true); if (out) { out.generateMipmaps = false; out.minFilter = THREE.LinearFilter; }
   ui.msg.textContent = 'Placing furniture'; await tick();
 
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xdfe8ee);
@@ -69,7 +73,8 @@ async function main(uid) {
   const rooms = {}; for (const [k, r] of Object.entries(meta.rooms)) rooms[k] = { id: k, min: new THREE.Vector3(r.lo[0], 0, -r.hi[1]), max: new THREE.Vector3(r.hi[0], r.hi[2], -r.lo[1]), probe: new THREE.Vector3(r.p[0], r.p[2], -r.p[1]) };
 
   // ---------- materials
-  const lmE = LIVE ? mix(vec3(.22, .21, .2), vec3(.52, .53, .55), normalWorld.y.mul(.5).add(.5)).mul(mix(.8, 1.05, smoothstep(0, 2.6, positionWorld.y))).mul(+(Q.get('amb') || 1)) : pow(texture(lm, attribute('uv1')).rgb, vec3(2.2)).mul(LMMAX);
+  const EVN = view && view.night > .02 ? vec3(1 - .30 * view.night, 1 - .42 * view.night, 1 - .58 * view.night) : vec3(1);
+  const lmE = LIVE ? mix(vec3(.22, .21, .2), vec3(.52, .53, .55), normalWorld.y.mul(.5).add(.5)).mul(mix(.8, 1.05, smoothstep(0, 2.6, positionWorld.y))).mul(+(Q.get('amb') || 1)) : pow(texture(lm, attribute('uv1')).rgb, vec3(2.2)).mul(LMMAX).mul(EVN);
   const albedo = d => { const c = color(d.col); return d.tex ? texture(texs[d.tex], uv()).rgb.mul(c) : c; };
   const probeT = {}; const boxDir = (dir, room) => { const r = rooms[room], size = r.max.clone().sub(r.min), c = r.min.clone().add(r.max).multiplyScalar(.5); const pos = positionWorld, d = normalize(dir), sd = mix(d, vec3(1e-4), vec3(abs(d).lessThan(1e-4))); const hi = vec3(r.max.x + .05, r.max.y + .02, r.max.z + .05), lo = vec3(r.min.x - .05, -.02, r.min.z - .05); const t1 = hi.sub(pos).div(sd), t2 = lo.sub(pos).div(sd), m = max(t1, t2); const t = max(min(min(m.x, m.y), m.z), 0.02); return pos.add(d.mul(t)).sub(vec3(r.probe.x, r.probe.y, r.probe.z)); };
   class BakedLight extends THREE.LightingNode {            // baked GI + box projected room reflections
@@ -102,15 +107,24 @@ async function main(uid) {
   }
 
   // ---------- garden backdrop
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(80, 48, 32), new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false }));
-  { const d = normalize(positionLocal), u = atan(d.x, d.z.negate()).div(2 * Math.PI).add(.5), v = acos(clamp(d.y, -1, 1)).div(Math.PI); sky.material.colorNode = texture(out, vec3(u, v, 0).xy).rgb.mul(1.55); } sky.position.set(mx(U.centre[0]), 1.5, U.centre[2] - 2.2); sky.renderOrder = -1; scene.add(sky);
+  // The estate's pictures are finished colours. Undo this page's grading, exposure and AgX curve first, so they come out of the pipeline unchanged.
+  const asShown = Fn(([t]) => { const c = mat3(vec3(.62741, .06912, .01642), vec3(.32926, .91955, .08805), vec3(.04327, .01132, .89562)).mul(t).max(0), y = sqrt(clamp(mat3(vec3(.8998, .11142, .11142), vec3(.0872, .87558, .0872), vec3(.013, .013, .80138)).mul(pow(c, vec3(1 / 2.2))), .0076, .9)).toVar();
+    const x = y.mul(8.65096).sub(23.80938).mul(y).add(25.84495).mul(y).sub(13.74493).mul(y).add(4.19866).mul(y).sub(.20218), l = mat3(vec3(2.11451, -.37054, -.16595), vec3(-1.02747, 1.55299, -.25469), vec3(-.08711, -.18233, 1.42063)).mul(exp2(x.mul(16.499999).sub(12.47393))).div(renderer.toneMappingExposure).max(0);
+    const g = pow(l.div(.2), vec3(1 / 1.17)).mul(.2).toVar(); return mix(vec3(luminance(g)), g, 1 / 1.16).max(0); });
+  let sky; if (view) { // six square pictures taken from this balcony in the estate model, set up around the same point
+    sky = new THREE.Group(); const D = 42, q = new THREE.Euler(0, 0, 0, 'YXZ'), H = Math.PI / 2, b = meta.rooms.balcony;
+    view.faces.forEach((im, i) => { const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; const g = new THREE.PlaneGeometry(2 * D * 1.0015, 2 * D * 1.0015), u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setY(k, 1 - u.getY(k));
+      const m = new THREE.Mesh(g, new THREE.MeshBasicNodeMaterial({ depthWrite: false })); m.material.colorNode = asShown(texture(t).rgb); q.set([0, 0, 0, 0, H, -H][i], [0, -H, Math.PI, H, 0, 0][i], 0); m.quaternion.setFromEuler(q); m.position.set(0, 0, -D).applyQuaternion(m.quaternion); m.renderOrder = -1; m.frustumCulled = false; sky.add(m); });
+    sky.position.set((b.lo[0] + b.hi[0]) / 2, 1.5, -(b.lo[1] + b.hi[1]) / 2);
+  } else { sky = new THREE.Mesh(new THREE.SphereGeometry(80, 48, 32), new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false }));
+  { const d = normalize(positionLocal), u = atan(d.x, d.z.negate()).div(2 * Math.PI).add(.5), v = acos(clamp(d.y, -1, 1)).div(Math.PI); sky.material.colorNode = texture(out, vec3(u, v, 0).xy).rgb.mul(1.55); } sky.position.set(mx(U.centre[0]), 1.5, U.centre[2] - 2.2); sky.renderOrder = -1; } scene.add(sky);
 
   const mirrors = []; const meshes = [];
   for (const p of parts) { const m = new THREE.Mesh(p.g, cheapMat(p)); m.visible = shows(p, new Set()); m.matrixAutoUpdate = false; m.userData = p; if (p.def.sheer) m.renderOrder = 2; if (p.def.glass && !p.m.startsWith('p_')) m.renderOrder = 3; scene.add(m); meshes.push(m); if (p.def.mirror) mirrors.push(m); }
 
   // ---------- capture one reflection probe per room from the baked scene
   const pm = new THREE.PMREMGenerator(renderer); const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; let k = 0; const nR = Object.keys(rooms).length;
-  for (const r of Object.values(rooms)) { ui.msg.textContent = 'Capturing room reflections'; const rt = pm.fromScene(scene, 0, .05, 120, { size: 256, position: r.probe }); probeT[r.id] = rt.texture; ui.bar.style.width = 90 + (++k / nR) * 7 + '%'; await tick(); }
+  for (const r of Object.values(rooms)) { ui.msg.textContent = 'Capturing room reflections'; const rt = pm.fromScene(scene, 0, .05, 120, { size: 256, position: r.probe }); probeT[r.id] = rt.texture; ui.bar.style.width = 90 + (++k / nR) * 7 + '%'; tell('progress', { f: .8 + k / nR * .18 }); await tick(); }
   renderer.toneMapping = tm;
   for (const m of meshes) m.material = finalMat(m.userData);
   if (LIVE) { // a sun through the windows, shadows from walls, fins and ledges
@@ -263,6 +277,9 @@ async function main(uid) {
   const [, at] = parse(); go(at in SPOTS ? at : U.start, false); size(); place(); addEventListener('hashchange', () => { const [u, r] = parse(); if (u !== uid || (sharedData() && sharedData() !== data)) location.reload(); else if (r) go(r); });
   // the PES options need unit files exported with the railing as its own material
   const vs = $('#variant'), canPes = meta.parts.some(p => p.m === 'railg'); for (const o of vs.options) if (o.value.includes('p')) o.hidden = o.disabled = !canPes; vs.value = VAR; vs.onchange = () => { const q = new URLSearchParams(location.search); if (vs.value) q.set('v', vs.value); else q.delete('v'); if (sharedData()) history.replaceState(null, '', location.pathname + location.search + '#' + uid); location.search = q.toString(); };
+  if (EST) { $('#estate').hidden = false; $('#units').hidden = $('#variant').hidden = true; 
+    const hand = async () => { try { const d = await studio.pack3D(); window.parent.postMessage({ src: 'aot-home', t: 'design', d }, '*', [d.nav.buffer, ...d.meshes.flatMap(m => [m.p.buffer, m.n.buffer, m.u.buffer, m.ix.buffer, ...(m.u1 ? [m.u1.buffer] : [])])]); } catch (e) { console.error(e); } };
+    $('#estate').onclick = async () => { await hand(); tell('exit'); }; document.addEventListener('visibilitychange', () => { if (document.hidden && studio) hand(); }); }
   $('#units').onclick = () => { try { history.pushState(null, '', location.pathname + location.search); } catch { } location.reload(); };
   addEventListener('popstate', () => { if (!parse()[0]) location.reload(); });
   const look = (px, pz, x, z, y) => { const c = nearest(px, pz, .5); if (c < 0) return; const p = centre(c); S.x = p.x; S.z = p.z; S.yaw = aim(p.x, p.z, x, z); S.pitch = -Math.atan2(EYE - y, Math.hypot(x - p.x, z - p.z)); S.path = null; setMode('walk'); };
@@ -274,7 +291,7 @@ async function main(uid) {
   if (back && studio) document.querySelector('[data-tab=wall]').click();
   window.__t = { setWalls, nav, get sketch() { return { on: sketch, built: !!sketchPost }; }, setSketch, studio, RT: THREE.RenderTarget, S, go, frame, doll, setMode, cam, renderer, mirrors, pickMirrors, size, post, scene, meshes, route, nearest, cell, ok };
   if (Q.has('still')) { frame(); } else { frame(); renderer.setAnimationLoop(loop); }
-  ui.bar.style.width = '100%'; $('#load').classList.add('done'); setTimeout(() => { $('#load').hidden = true; }, 700); document.body.classList.add('ready'); window.__ready = performance.now() - T1;
+  ui.bar.style.width = '100%'; $('#load').classList.add('done'); setTimeout(() => { $('#load').hidden = true; }, 700); document.body.classList.add('ready'); window.__ready = performance.now() - T1; tell('progress', { f: 1 }); if (EST && !document.body.classList.contains('design')) $('#design').click(); tell('ready');
 }
 
 // ---------- mirror: reverse left and right (x) in everything the unit file describes, about the middle of its walk grid

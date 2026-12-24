@@ -223,7 +223,7 @@ export function initStudio(ctx) {
   const tex = (url, srgb) => { if (!texCache.has(url)) { const t = TL.load(url, () => ctx.dirty()); t.flipY = false; t.wrapS = t.wrapT = srgb ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; else t.generateMipmaps = false, t.minFilter = THREE.LinearFilter; t.anisotropy = 4; texCache.set(url, t); } return texCache.get(url); };
   const geoCache = new Map();
   function loadModel(id) {
-    if (!geoCache.has(id)) geoCache.set(id, fetch(`cat/${id}.bin`).then(r => { if (!r.ok) throw new Error(id); return r.arrayBuffer(); }).then(buf => CATI[id].parts.map(p => {
+    if (!geoCache.has(id)) geoCache.set(id, (document.documentElement.classList.contains('est') ? fetch(`cat/${id}.json`).then(r => { if (!r.ok) throw new Error(id); return r.json(); }).then(j => Uint8Array.from(atob(j.data), c => c.charCodeAt(0)).buffer) : fetch(`cat/${id}.bin`).then(r => { if (!r.ok) throw new Error(id); return r.arrayBuffer(); }))   /* inside the estate page the shapes come as text, since its host won't serve .bin to public visitors */.then(buf => CATI[id].parts.map(p => {
       let o = p.o; const Q = new Uint16Array(buf, o, p.v * 4); o += p.v * 8; const N = new Int8Array(buf, o, p.v * 4); o += p.v * 4; const U = new Float32Array(buf, o, p.v * 2); o += p.v * 8; const L = new Uint16Array(buf, o, p.v * 2); o += p.v * 4;
       const I = p.w === 2 ? new Uint16Array(buf, o, p.i) : new Uint32Array(buf, o, p.i), e = CATI[id], k = e.span / 65535, a = new Float32Array(p.v * 3), n = new Float32Array(p.v * 3), l = new Float32Array(p.v * 2);
       for (let v = 0; v < p.v; v++) { for (let c = 0; c < 3; c++) { a[v * 3 + c] = e.lo[c] + Q[v * 4 + c] * k; n[v * 3 + c] = N[v * 4 + c] / 127; } l[v * 2] = L[v * 2] / 65534; l[v * 2 + 1] = L[v * 2 + 1] / 65534; }
@@ -234,20 +234,21 @@ export function initStudio(ctx) {
   }
   function pieceMat(name, r, ao) {
     const k = 'p|' + name + '|' + r + '|' + ao; if (matCache.has(k)) return matCache.get(k); const d = CATM[name] || { col: '#bbbbbb' }; let m;
-    if (d.emis) { m = new THREE.MeshBasicNodeMaterial(); m.colorNode = color(d.col).mul(Math.min(d.emis, 3)); }
+    if (d.emis) { m = new THREE.MeshBasicNodeMaterial(); m.colorNode = color(d.col).mul(Math.min(d.emis, 3)); m.userData.d = { col: d.col, emis: Math.min(d.emis, 3) }; }
     else {
       m = new THREE.MeshStandardNodeMaterial({ roughness: d.mirror ? .04 : d.glass ? .05 : d.rough ?? .6, metalness: d.mirror ? 1 : d.metal || 0, side: d.dbl || d.glass ? THREE.DoubleSide : THREE.FrontSide });
       m.colorNode = d.tex ? texture(tex(`t/${d.tex}.webp`, true), uv()).rgb.mul(color(d.col)) : color(d.col);
       if (d.glass) { m.transparent = true; m.opacity = .3; m.depthWrite = false; }
       if (probeT[r]) m.envNode = pmremTexture(probeT[r]);
       if (ao) m.aoNode = texture(tex('cat/ao.webp', false), attribute('uv1')).r;
+      m.userData.d = { tex: d.tex, col: d.col, rough: m.roughness, metal: m.metalness, glass: d.glass ? .3 : 0, ao: !!ao };
     }
     matCache.set(k, m); return m;
   }
-  function mat(hex, r, rough = .72, metal = 0) { const k = hex + r + rough + metal; if (matCache.has(k)) return matCache.get(k); const m = new THREE.MeshStandardNodeMaterial({ color: hex, roughness: rough, metalness: metal }); if (probeT[r]) m.envNode = pmremTexture(probeT[r]); matCache.set(k, m); return m; }
+  function mat(hex, r, rough = .72, metal = 0) { const k = hex + r + rough + metal; if (matCache.has(k)) return matCache.get(k); const m = new THREE.MeshStandardNodeMaterial({ color: hex, roughness: rough, metalness: metal }); m.userData.d = { col: hex, rough, metal }; if (probeT[r]) m.envNode = pmremTexture(probeT[r]); matCache.set(k, m); return m; }
   const shade = (hex, f) => { const c = new THREE.Color(hex); c.offsetHSL(0, 0, f); return '#' + c.getHexString(); };
   const shTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), d = g.createImageData(64, 64); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = Math.max(0, Math.abs(x - 31.5) / 32 * 1.25 - .25), v = Math.max(0, Math.abs(y - 31.5) / 32 * 1.25 - .25), a = Math.max(0, 1 - Math.hypot(u, v) * 1.6); d.data.set([255 * a * a, 0, 0, 255], (y * 64 + x) * 4); } g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t; })();
-  const shMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); shMat.colorNode = color(0x000000); shMat.opacityNode = texture(shTex).r.mul(.42);
+  const shMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }); shMat.colorNode = color(0x000000); shMat.opacityNode = texture(shTex).r.mul(.42); shMat.userData.d = { shadow: 1 };
   const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 28), SPH = new THREE.IcosahedronGeometry(1, 2), PLANE = new THREE.PlaneGeometry(1, 1);
   // rounded box of a given size (metres) with edge radius r, cached; the simple shapes are built from these so they read as soft furniture, not blocks
   const RBG = new Map(), RSEG = 3;
@@ -551,6 +552,19 @@ export function initStudio(ctx) {
     // walking avoids furniture
     ctx.nav.set(baseNav); for (const i of st.items) if (blocks(i)) for (const c of cells(i, .14)) if (c >= 0) ctx.nav[c] = 0;
     ctx.dirty();
+  }
+
+  // ---------- everything placed, as plain arrays joined by finish and room, for the estate model to stand in its own scene
+  async function pack3D() {
+    await CATP; await Promise.all(st.items.filter(i => i.model && CATI[i.model]).map(i => loadModel(i.model).catch(() => { }))); await new Promise(r => setTimeout(r, 0)); group.updateMatrixWorld(true);
+    const by = new Map(), v = new THREE.Vector3(), nm = new THREE.Matrix3();
+    for (const i of st.items) { const b = built.get(i.id), q = roomAt(i.x, i.z), r = q && probeT[q] ? q : 'living'; b?.g.traverse(o => { if (!o.isMesh) return; const m = o.material, d = { ...(m.userData.d || { col: '#' + m.color.getHexString(), emis: 1 }) }; if (m.side === THREE.DoubleSide) d.dbl = 1; const k = JSON.stringify([d, r]); if (!by.has(k)) by.set(k, { d, r, L: [], n: 0, c: 0 }); const e = by.get(k), g = o.geometry; e.L.push(o); e.n += g.attributes.position.count; e.c += g.index ? g.index.count : g.attributes.position.count; }); }
+    const meshes = [...by.values()].map(e => { const p = new Float32Array(e.n * 3), n = new Float32Array(e.n * 3), u = new Float32Array(e.n * 2), u1 = e.d.ao ? new Float32Array(e.n * 2) : null, ix = new Uint32Array(e.c); let a = 0, c = 0;
+      for (const o of e.L) { const { position: P, normal: N, uv: U, uv1: L } = o.geometry.attributes, I = o.geometry.index; nm.getNormalMatrix(o.matrixWorld);
+        for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k).applyMatrix4(o.matrixWorld).toArray(p, (a + k) * 3); v.fromBufferAttribute(N, k).applyMatrix3(nm).normalize().toArray(n, (a + k) * 3); if (U) { u[(a + k) * 2] = U.getX(k); u[(a + k) * 2 + 1] = U.getY(k); } if (u1 && L) { u1[(a + k) * 2] = L.getX(k); u1[(a + k) * 2 + 1] = L.getY(k); } }
+        const t = I ? I.count : P.count; for (let k = 0; k < t; k++) ix[c + k] = a + (I ? I.getX(k) : k); a += P.count; c += t; }
+      return { d: e.d, r: e.r, p, n, u, u1, ix }; });
+    return { uid, meshes, paint: { ...st.paint }, floor: st.floor, walls: st.walls.slice(), nav: ctx.nav.slice(), gaps: HK ? HK.cells.filter(c => c.ids.every(i => st.walls.includes(i))).map(c => c.r) : [], items: st.items.map(i => [i.x, i.z, i.w, i.d, i.rot, i.color]) };
   }
 
   // ---------- finishes: wall paint per room, floor tone
@@ -901,5 +915,5 @@ export function initStudio(ctx) {
   $('#design').onclick = () => setDesign(!design);
   addEventListener('resize', () => { if (design && vb) { const r = svg.getBoundingClientRect(), k = vb[2] / (svg._w || r.width); svg._w = r.width; setVB([vb[0], vb[1], r.width * k, r.height * k]); } });
   setTarget('living'); applyFinishes(); renderCat(); setTab('add'); refresh();
-  return { setDesign, share: () => packDesign(st), get items() { return st.items; }, check, bestSpot, add: (t, r) => add(fromCat(t), r), select, state: () => st };
+  return { setDesign, pack3D, share: () => packDesign(st), get items() { return st.items; }, check, bestSpot, add: (t, r) => add(fromCat(t), r), select, state: () => st };
 }
